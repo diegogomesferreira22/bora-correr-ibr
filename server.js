@@ -97,6 +97,9 @@ function rankingDe(st) {
       kmHoje: arred(corridas.filter((c) => c.data === hoje).reduce((s, c) => s + c.km, 0)),
       km7dias: arred(corridas.filter((c) => c.data >= seteDias && c.data <= hoje).reduce((s, c) => s + c.km, 0)),
       stravaConectado: !!p.strava, ultimaSync: p.ultimaSync || null,
+      sequenciaDias: (() => { const dias = new Set(corridas.map((c) => c.data)); let n = 0; let d = new Date();
+        if (!dias.has(d.toISOString().slice(0, 10))) d = new Date(Date.now() - 864e5);
+        while (dias.has(d.toISOString().slice(0, 10))) { n++; d = new Date(d.getTime() - 864e5); } return n; })(),
     };
   }).sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
 }
@@ -110,6 +113,23 @@ function paceSemanaDe(st) {
     return { nome: p.nome, foto: p.foto || '', paceSegKm: Math.round(melhor.tempoSeg / melhor.km), km: melhor.km, data: melhor.data };
   }).filter(Boolean).sort((a, b) => a.paceSegKm - b.paceSegKm);
 }
+
+function semanaAtual() { const d = new Date(); const jan1 = new Date(d.getFullYear(), 0, 1);
+  return d.getFullYear() + '-S' + Math.ceil((((d - jan1) / 864e5) + jan1.getDay() + 1) / 7); }
+function desafioMesDe(st) {
+  const mes = new Date().toISOString().slice(0, 7);
+  return st.participantes.map((p) => ({ nome: p.nome, foto: p.foto || '',
+    km: arred(st.corridas.filter((c) => c.participanteId === p.id && c.data.slice(0, 7) === mes).reduce((s, c) => s + c.km, 0)) }))
+    .sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
+}
+function fotosSemanaDe(st) {
+  const sem = semanaAtual();
+  return (st.fotosSemana || []).filter((f) => f.semana === sem).map((f) => {
+    const autor = st.participantes.find((p) => p.id === f.participanteId);
+    return { id: f.id, autor: autor ? autor.nome : '', foto: f.foto, legenda: f.legenda || '', votos: (f.votos || []).length };
+  }).sort((a, b) => b.votos - a.votos);
+}
+
 function eu(req, st) {
   const pid = lerAssinado(cookie(req, 'corredor'));
   return pid ? st.participantes.find((p) => p.id === pid) : null;
@@ -123,6 +143,10 @@ app.get('/api/estado', async (req, res) => {
   const totalPremio = ranking.length * 200;
   res.json({
     metaKm: META_KM, ano: st.config.ano, ranking, paceSemana: paceSemanaDe(st),
+    desafioMes: desafioMesDe(st), mesAtual: new Date().toISOString().slice(0, 7),
+    equipe: { km: arred(ranking.reduce((s2, p) => s2 + p.km, 0)), metaKm: ranking.length * META_KM,
+      percentual: ranking.length ? Math.min(100, arred((ranking.reduce((s2, p) => s2 + p.km, 0) / (ranking.length * META_KM)) * 100)) : 0 },
+    fotosSemana: fotosSemanaDe(st),
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
     stravaPronto: !!(st.config.clientSecret || process.env.STRAVA_CLIENT_SECRET),
     bancoPermanente: !!pool,
@@ -174,6 +198,27 @@ app.post('/api/foto', async (req, res) => {
 });
 
 // Lançamento manual (pra quem correu sem Strava)
+
+app.post('/api/foto-semana', async (req, res) => {
+  const st = await carregar(); const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  const foto = String(req.body.foto || '');
+  if (!foto.startsWith('data:image/') || foto.length > 600000) return res.status(400).json({ erro: 'Foto muito grande. Escolhe outra.' });
+  st.fotosSemana = st.fotosSemana || [];
+  const sem = semanaAtual();
+  st.fotosSemana.push({ id: id(), participanteId: p.id, semana: sem, foto, legenda: String(req.body.legenda || '').slice(0, 80), votos: [] });
+  await salvar(); res.json({ ok: true });
+});
+app.post('/api/votar-foto/:id', async (req, res) => {
+  const st = await carregar(); const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro pra votar.' });
+  const sem = semanaAtual();
+  for (const f of (st.fotosSemana || []).filter((x) => x.semana === sem)) f.votos = (f.votos || []).filter((v) => v !== p.id);
+  const alvo = (st.fotosSemana || []).find((f) => f.id === req.params.id && f.semana === sem);
+  if (!alvo) return res.status(404).json({ erro: 'Foto não encontrada.' });
+  alvo.votos.push(p.id); await salvar(); res.json({ ok: true });
+});
+
 app.post('/api/corrida-manual', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
