@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","pg":"^8.12.0"},"description":"Bora Correr IBR - desafio de corrida entre amigos, ranking rumo aos 1825 km no ano","engines":{"node":">=18"},"main":"server.js","name":"bora-correr-ibr","scripts":{"start":"node server.js"},"type":"commonjs","version":"1.0.0"}

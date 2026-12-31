@@ -1,0 +1,1 @@
+{"builds":[{"src":"server.js","use":"@vercel/node"}],"crons":[{"path":"/api/cron/sincronizar-todos","schedule":"0 9 * * *"}],"routes":[{"dest":"server.js","src":"/(.*)"}],"version":2}

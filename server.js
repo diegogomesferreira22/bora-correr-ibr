@@ -1,0 +1,350 @@
+// Bora Correr IBR — site público (Vercel/Render + Postgres grátis)
+// Meta travada: 1825 km no ano pra todos. 1 km = 1 ponto.
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
+
+const app = express();
+app.use(express.json({ limit: '200kb' }));
+app.use(express.urlencoded({ extended: false }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const META_KM = 1825;
+const CLIENT_ID_PADRAO = '316467';
+const APP_SECRET = process.env.APP_SECRET || 'troque-esta-frase-no-servidor-bora-correr-ibr';
+const ANO_PADRAO = parseInt(process.env.CHALLENGE_YEAR || '2027', 10);
+
+// ---------- Banco: Postgres (DATABASE_URL) ou memória (só teste local) ----------
+let pool = null;
+if (process.env.DATABASE_URL) {
+  const { Pool } = require('pg');
+  pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 3 });
+}
+let estado = null;
+function estadoInicial() {
+  return {
+    participantes: [], // {id,nome,pinHash,criadoEm,strava:{athleteId,accessToken,refreshToken,expiresAt}|null,ultimaSync}
+    corridas: [],      // {id,participanteId,fonte:'strava'|'manual',stravaId,km,data,titulo}
+    config: { clientId: CLIENT_ID_PADRAO, clientSecret: '', ano: ANO_PADRAO, adminHash: '' },
+  };
+}
+async function carregar() {
+  if (estado) return estado;
+  if (pool) {
+    await pool.query('CREATE TABLE IF NOT EXISTS app_state (id INT PRIMARY KEY, data JSONB NOT NULL)');
+    const r = await pool.query('SELECT data FROM app_state WHERE id=1');
+    estado = r.rows.length ? r.rows[0].data : estadoInicial();
+    if (!r.rows.length) await salvar();
+  } else {
+    estado = estadoInicial();
+    console.warn('[AVISO] Sem DATABASE_URL: dados ficam só na memória e somem ao reiniciar. Configure o Postgres grátis (veja o README).');
+  }
+  estado.config = Object.assign(estadoInicial().config, estado.config || {});
+  return estado;
+}
+async function salvar() {
+  if (!pool) return;
+  await pool.query(
+    'INSERT INTO app_state(id,data) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET data=$1',
+    [JSON.stringify(estado)]
+  );
+}
+
+// ---------- Utilidades ----------
+const id = () => crypto.randomUUID();
+function hashSenha(senha) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(senha), salt, 64).toString('hex');
+  return salt + ':' + hash;
+}
+function confereSenha(senha, guardado) {
+  if (!guardado || !guardado.includes(':')) return false;
+  const [salt, hash] = guardado.split(':');
+  const teste = crypto.scryptSync(String(senha), salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(teste));
+}
+function assinar(valor) {
+  return valor + '.' + crypto.createHmac('sha256', APP_SECRET).update(valor).digest('hex');
+}
+function lerAssinado(token) {
+  if (!token || !token.includes('.')) return null;
+  const valor = token.slice(0, token.lastIndexOf('.'));
+  return assinar(valor) === token ? valor : null;
+}
+function cookie(req, nome) {
+  const bruto = req.headers.cookie || '';
+  for (const parte of bruto.split(';')) {
+    const [k, ...v] = parte.trim().split('=');
+    if (k === nome) return decodeURIComponent(v.join('='));
+  }
+  return null;
+}
+function porCookie(res, nome, valor, dias = 180) {
+  res.setHeader('Set-Cookie', `${nome}=${encodeURIComponent(valor)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${dias * 86400}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+}
+const arred = (n) => Math.round(n * 10) / 10;
+
+function rankingDe(st) {
+  return st.participantes.map((p) => {
+    const corridas = st.corridas.filter((c) => c.participanteId === p.id);
+    const km = arred(corridas.reduce((s, c) => s + c.km, 0));
+    const hoje = new Date().toISOString().slice(0, 10);
+    const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    return {
+      id: p.id, nome: p.nome, km, pontos: km,
+      faltamKm: arred(Math.max(0, META_KM - km)),
+      percentual: Math.min(100, arred((km / META_KM) * 100)),
+      corridas: corridas.length,
+      kmHoje: arred(corridas.filter((c) => c.data === hoje).reduce((s, c) => s + c.km, 0)),
+      km7dias: arred(corridas.filter((c) => c.data >= seteDias && c.data <= hoje).reduce((s, c) => s + c.km, 0)),
+      stravaConectado: !!p.strava, ultimaSync: p.ultimaSync || null,
+    };
+  }).sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
+}
+function eu(req, st) {
+  const pid = lerAssinado(cookie(req, 'corredor'));
+  return pid ? st.participantes.find((p) => p.id === pid) : null;
+}
+const ehAdmin = (req) => lerAssinado(cookie(req, 'organizador')) === 'admin';
+
+// ---------- API pública ----------
+app.get('/api/estado', async (req, res) => {
+  const st = await carregar();
+  const ranking = rankingDe(st);
+  const totalPremio = ranking.length * 200;
+  res.json({
+    metaKm: META_KM, ano: st.config.ano, ranking,
+    premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
+    stravaPronto: !!(st.config.clientSecret || process.env.STRAVA_CLIENT_SECRET),
+    bancoPermanente: !!pool,
+  });
+});
+
+app.post('/api/cadastro', async (req, res) => {
+  const st = await carregar();
+  const nome = String(req.body.nome || '').trim().slice(0, 60);
+  const pin = String(req.body.pin || '');
+  if (nome.length < 2) return res.status(400).json({ erro: 'Escreve seu nome.' });
+  if (pin.length < 4) return res.status(400).json({ erro: 'Cria um PIN/senha com pelo menos 4 números ou letras.' });
+  if (st.participantes.some((p) => p.nome.toLowerCase() === nome.toLowerCase()))
+    return res.status(400).json({ erro: 'Já tem um corredor com esse nome. Se é você, entra com seu PIN.' });
+  const p = { id: id(), nome, pinHash: hashSenha(pin), criadoEm: new Date().toISOString(), strava: null, ultimaSync: null };
+  st.participantes.push(p); await salvar();
+  porCookie(res, 'corredor', assinar(p.id));
+  res.json({ ok: true, nome: p.nome });
+});
+
+app.post('/api/entrar', async (req, res) => {
+  const st = await carregar();
+  const nome = String(req.body.nome || '').trim().toLowerCase();
+  const p = st.participantes.find((x) => x.nome.toLowerCase() === nome);
+  if (!p || !confereSenha(req.body.pin || '', p.pinHash))
+    return res.status(401).json({ erro: 'Nome ou PIN não confere.' });
+  porCookie(res, 'corredor', assinar(p.id));
+  res.json({ ok: true, nome: p.nome });
+});
+
+app.post('/api/sair', (req, res) => { porCookie(res, 'corredor', '', 0); res.json({ ok: true }); });
+
+app.get('/api/eu', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.json({ logado: false });
+  const minhas = st.corridas.filter((c) => c.participanteId === p.id)
+    .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 30);
+  res.json({ logado: true, nome: p.nome, stravaConectado: !!p.strava, ultimaSync: p.ultimaSync, corridas: minhas });
+});
+
+// Lançamento manual (pra quem correu sem Strava)
+app.post('/api/corrida-manual', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  const km = parseFloat(String(req.body.km).replace(',', '.'));
+  const data = String(req.body.data || new Date().toISOString().slice(0, 10));
+  if (!(km > 0 && km <= 1825)) return res.status(400).json({ erro: 'Quilômetros inválidos.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || parseInt(data.slice(0, 4), 10) !== st.config.ano)
+    return res.status(400).json({ erro: `A data tem que ser do ano do desafio (${st.config.ano}).` });
+  st.corridas.push({ id: id(), participanteId: p.id, fonte: 'manual', stravaId: null, km: arred(km), data, titulo: 'Corrida manual' });
+  await salvar(); res.json({ ok: true });
+});
+
+app.delete('/api/corrida/:id', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  st.corridas = st.corridas.filter((c) => !(c.id === req.params.id && c.participanteId === p.id && c.fonte === 'manual'));
+  await salvar(); res.json({ ok: true });
+});
+
+// ---------- Strava ----------
+function segredoStrava(st) { return process.env.STRAVA_CLIENT_SECRET || st.config.clientSecret; }
+function baseUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol;
+  return `${proto}://${req.headers.host}`;
+}
+app.get('/auth/strava', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.redirect('/?erro=entra-primeiro');
+  if (!segredoStrava(st)) return res.redirect('/?erro=strava-nao-configurado');
+  const params = new URLSearchParams({
+    client_id: st.config.clientId || CLIENT_ID_PADRAO,
+    redirect_uri: `${baseUrl(req)}/auth/strava/callback`,
+    response_type: 'code', approval_prompt: 'auto',
+    scope: 'read,activity:read_all', state: assinar(p.id),
+  });
+  res.redirect('https://www.strava.com/oauth/authorize?' + params);
+});
+
+app.get('/auth/strava/callback', async (req, res) => {
+  const st = await carregar();
+  const pid = lerAssinado(req.query.state || '');
+  const p = pid && st.participantes.find((x) => x.id === pid);
+  if (!p || !req.query.code) return res.redirect('/?erro=strava-cancelado');
+  try {
+    const r = await fetch('https://www.strava.com/oauth/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: st.config.clientId || CLIENT_ID_PADRAO, client_secret: segredoStrava(st), code: req.query.code, grant_type: 'authorization_code' }),
+    });
+    const dados = await r.json();
+    if (!r.ok || !dados.access_token) throw new Error('token');
+    p.strava = { athleteId: dados.athlete && dados.athlete.id, accessToken: dados.access_token, refreshToken: dados.refresh_token, expiresAt: dados.expires_at };
+    await salvar();
+    await sincronizar(st, p); await salvar();
+    porCookie(res, 'corredor', assinar(p.id));
+    res.redirect('/?strava=conectado');
+  } catch (e) { res.redirect('/?erro=strava-falhou'); }
+});
+
+async function tokenValido(st, p) {
+  if (!p.strava) return null;
+  if (p.strava.expiresAt > Date.now() / 1000 + 60) return p.strava.accessToken;
+  const r = await fetch('https://www.strava.com/oauth/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: st.config.clientId || CLIENT_ID_PADRAO, client_secret: segredoStrava(st), refresh_token: p.strava.refreshToken, grant_type: 'refresh_token' }),
+  });
+  const dados = await r.json();
+  if (!r.ok || !dados.access_token) throw new Error('refresh');
+  p.strava.accessToken = dados.access_token;
+  p.strava.refreshToken = dados.refresh_token;
+  p.strava.expiresAt = dados.expires_at;
+  return p.strava.accessToken;
+}
+
+const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun'];
+async function sincronizar(st, p) {
+  const token = await tokenValido(st, p);
+  if (!token) return { novas: 0 };
+  const depois = Math.floor(new Date(`${st.config.ano}-01-01T00:00:00Z`).getTime() / 1000);
+  const antes = Math.floor(new Date(`${st.config.ano + 1}-01-01T00:00:00Z`).getTime() / 1000);
+  let novas = 0;
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${depois}&before=${antes}&per_page=100&page=${pagina}`,
+      { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error('atividades ' + r.status);
+    const atividades = await r.json();
+    if (!atividades.length) break;
+    for (const a of atividades) {
+      if (!TIPOS_CORRIDA.includes(a.sport_type || a.type)) continue;
+      const existente = st.corridas.find((c) => c.stravaId === a.id);
+      const registro = {
+        id: existente ? existente.id : id(), participanteId: p.id, fonte: 'strava', stravaId: a.id,
+        km: arred(a.distance / 1000), data: String(a.start_date_local || a.start_date).slice(0, 10),
+        titulo: a.name || 'Corrida',
+      };
+      if (existente) Object.assign(existente, registro);
+      else { st.corridas.push(registro); novas++; }
+    }
+    if (atividades.length < 100) break;
+  }
+  p.ultimaSync = new Date().toISOString();
+  return { novas };
+}
+
+app.post('/api/sincronizar', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p || !p.strava) return res.status(400).json({ erro: 'Conecta seu Strava primeiro.' });
+  try { const r = await sincronizar(st, p); await salvar(); res.json({ ok: true, novas: r.novas }); }
+  catch (e) { res.status(502).json({ erro: 'O Strava não respondeu agora. Tenta de novo em instantes.' }); }
+});
+
+app.post('/api/desconectar-strava', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  p.strava = null; await salvar(); res.json({ ok: true });
+});
+
+// Sincronização de todos (cron diário da Vercel ou botão do organizador)
+app.get('/api/cron/sincronizar-todos', async (req, res) => {
+  if (process.env.CRON_SECRET && req.headers.authorization !== 'Bearer ' + process.env.CRON_SECRET && !ehAdmin(req))
+    return res.status(401).json({ erro: 'não autorizado' });
+  const st = await carregar();
+  let ok = 0, falhas = 0;
+  for (const p of st.participantes.filter((x) => x.strava)) {
+    try { await sincronizar(st, p); ok++; } catch (e) { falhas++; }
+  }
+  await salvar();
+  res.json({ ok: true, sincronizados: ok, falhas });
+});
+
+// ---------- Organizador ----------
+app.get('/api/organizador/estado', async (req, res) => {
+  const st = await carregar();
+  res.json({
+    precisaCriarSenha: !st.config.adminHash && !process.env.ADMIN_PASSWORD,
+    logado: ehAdmin(req),
+    clientId: st.config.clientId || CLIENT_ID_PADRAO,
+    segredoSalvo: !!segredoStrava(st),
+    ano: st.config.ano,
+    participantes: ehAdmin(req) ? rankingDe(st) : [],
+  });
+});
+app.post('/api/organizador/entrar', async (req, res) => {
+  const st = await carregar();
+  const senha = String(req.body.senha || '');
+  if (!st.config.adminHash && !process.env.ADMIN_PASSWORD) {
+    if (senha.length < 6) return res.status(400).json({ erro: 'Cria uma senha do organizador com pelo menos 6 caracteres.' });
+    st.config.adminHash = hashSenha(senha); await salvar();
+  } else if (process.env.ADMIN_PASSWORD ? senha !== process.env.ADMIN_PASSWORD : !confereSenha(senha, st.config.adminHash)) {
+    return res.status(401).json({ erro: 'Senha do organizador não confere.' });
+  }
+  porCookie(res, 'organizador', assinar('admin'), 30);
+  res.json({ ok: true });
+});
+app.post('/api/organizador/config', async (req, res) => {
+  if (!ehAdmin(req)) return res.status(401).json({ erro: 'Entra como organizador primeiro.' });
+  const st = await carregar();
+  if (req.body.clientId) st.config.clientId = String(req.body.clientId).trim();
+  if (req.body.clientSecret) st.config.clientSecret = String(req.body.clientSecret).trim();
+  if (req.body.ano) st.config.ano = parseInt(req.body.ano, 10) || st.config.ano;
+  await salvar();
+  res.json({ ok: true, segredoSalvo: !!segredoStrava(st) });
+});
+app.post('/api/organizador/remover/:id', async (req, res) => {
+  if (!ehAdmin(req)) return res.status(401).json({ erro: 'Entra como organizador primeiro.' });
+  const st = await carregar();
+  st.participantes = st.participantes.filter((p) => p.id !== req.params.id);
+  st.corridas = st.corridas.filter((c) => c.participanteId !== req.params.id);
+  await salvar(); res.json({ ok: true });
+});
+app.get('/api/organizador/exportar.csv', async (req, res) => {
+  if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
+  const st = await carregar();
+  const linhas = ['posicao;nome;km;pontos;faltam_km;corridas'];
+  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.faltamKm};${r.corridas}`));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="bora-correr-ibr.csv"');
+  res.send('\ufeff' + linhas.join('\n'));
+});
+
+app.get('/saude', (req, res) => res.json({ ok: true }));
+
+if (require.main === module) {
+  const porta = process.env.PORT || 3000;
+  app.listen(porta, () => console.log('Bora Correr IBR em http://localhost:' + porta));
+}
+module.exports = app;

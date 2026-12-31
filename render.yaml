@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: bora-correr-ibr
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /saude
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CHALLENGE_YEAR
+        value: "2027"
