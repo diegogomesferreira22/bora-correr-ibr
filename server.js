@@ -281,6 +281,42 @@ async function sincronizar(st, p) {
   return { novas };
 }
 
+
+app.get('/api/resumo-ano-anterior', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  if (!p.strava) return res.json({ conectado: false });
+  const ano = st.config.ano - 1;
+  try {
+    const token = await tokenValido(st, p); await salvar();
+    const depois = Math.floor(new Date(`${ano}-01-01T00:00:00Z`).getTime() / 1000);
+    const antes = Math.floor(new Date(`${ano + 1}-01-01T00:00:00Z`).getTime() / 1000);
+    let km = 0, corridas = 0, maiorKm = 0, tempoSeg = 0, melhorPaceSegKm = null;
+    const meses = Array(12).fill(0);
+    for (let pagina = 1; pagina <= 20; pagina++) {
+      const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${depois}&before=${antes}&per_page=100&page=${pagina}`,
+        { headers: { Authorization: 'Bearer ' + token } });
+      if (!r.ok) throw new Error('atividades ' + r.status);
+      const atividades = await r.json();
+      if (!atividades.length) break;
+      for (const a of atividades) {
+        if (!TIPOS_CORRIDA.includes(a.sport_type || a.type)) continue;
+        const k = a.distance / 1000, t = a.moving_time || a.elapsed_time || 0;
+        km += k; corridas++; tempoSeg += t; maiorKm = Math.max(maiorKm, k);
+        const mes = parseInt(String(a.start_date_local || a.start_date).slice(5, 7), 10) - 1;
+        if (mes >= 0 && mes < 12) meses[mes] += k;
+        if (k >= 1 && t > 0) { const pace = t / k; if (!melhorPaceSegKm || pace < melhorPaceSegKm) melhorPaceSegKm = pace; }
+      }
+      if (atividades.length < 100) break;
+    }
+    const melhorMes = meses.indexOf(Math.max(...meses));
+    res.json({ conectado: true, ano, km: arred(km), corridas, maiorKm: arred(maiorKm),
+      tempoSeg, melhorPaceSegKm: melhorPaceSegKm ? Math.round(melhorPaceSegKm) : null,
+      melhorMes: km > 0 ? melhorMes + 1 : null, melhorMesKm: arred(Math.max(...meses)) });
+  } catch (e) { res.status(502).json({ erro: 'O Strava não respondeu agora.' }); }
+});
+
 app.post('/api/sincronizar', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
