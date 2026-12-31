@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bora Correr IBR — rumo aos 1.825 km</title>
+<meta name="description" content="Desafio de corrida entre amigos da igreja: ranking de quilometragem rumo aos 1.825 km no ano. 1 km = 1 ponto.">
+<link rel="icon" href="/icone-ibr-run.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+  :root{--verde:#04150f;--verde2:#0a4634;--lima:#c6d92e;--laranja:#fc4c02;--fundo:#071a12;--texto:#eef7ee;--cinza:#9db8a6}
+  *{box-sizing:border-box} body{margin:0;font-family:'Archivo',system-ui,sans-serif;background:var(--fundo);color:var(--texto)}
+  header{background:linear-gradient(180deg,#04150f,#0a2e20);padding:14px 16px 20px;text-align:center}
+  header img{max-width:min(340px,88vw);box-shadow:0 10px 40px rgba(198,217,46,.25);width:100%;border-radius:14px;display:block;margin:0 auto}
+  .selo{display:inline-block;background:#c6d92e;color:#04150f;font-weight:900;letter-spacing:.14em;font-size:12px;margin-top:14px;text-transform:uppercase;padding:6px 14px;border-radius:99px}
+  h1{color:#fff;margin:6px 0 2px;font-size:44px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.02em;line-height:1;text-shadow:0 4px 24px rgba(198,217,46,.35)} .sub{color:#d7e8dd;margin:0;font-size:16px;font-weight:500;line-height:1.5}
+  main{max-width:760px;margin:0 auto;padding:16px 14px 40px}
+  .card{background:linear-gradient(160deg,#0d2a1d,#081f15);border:1px solid #1c4a34;border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  h2{margin:0 0 12px;font-size:21px;text-transform:uppercase;font-style:italic;letter-spacing:.02em} h3{margin:18px 0 8px}
+  .podio{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:end;text-align:center}
+  .lugar{background:#123626;border-radius:16px;padding:10px 4px;min-width:0}
+  .lugar.primeiro{background:linear-gradient(180deg,#c6d92e,#8aa81a);color:#04150f;padding-top:18px;box-shadow:0 10px 30px rgba(198,217,46,.35)} .lugar.primeiro small{color:#23400f}
+  .medalha{font-size:26px;line-height:1.1}.lugar .nome{font-weight:800;font-size:14px;line-height:1.15;overflow-wrap:normal;word-break:normal}.lugar .km{font-size:20px;font-weight:900;font-style:italic;white-space:nowrap}.lugar small{font-size:12px;line-height:1.25;display:block}
+  .lugar small{color:var(--cinza)} .lugar.primeiro small{color:#cfe3d6}
+  .linha{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #1c4a34}
+  .linha:last-child{border-bottom:0}.pos{font-weight:900;font-size:18px;width:38px;text-align:center}
+  .info{flex:1;min-width:0}.info b{display:block;word-break:break-word}.info small{color:var(--cinza)}
+  .barra{height:10px;background:#1c4a34;border-radius:99px;overflow:hidden;margin-top:6px}
+  .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--verde2),var(--lima));border-radius:99px}
+  .pontos{text-align:right;font-weight:900;font-size:20px;font-style:italic;color:#c6d92e}.pontos small{display:block;color:var(--cinza);font-weight:600}
+  input{width:100%;padding:13px;border:2px solid #1c4a34;color:#fff;border-radius:12px;font-size:16px;margin:6px 0 12px;background:#071a12}
+  label{font-weight:700;font-size:14px}
+  button,.botao{display:block;width:100%;padding:15px;border:0;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer;text-align:center;text-decoration:none;margin:8px 0}
+  .primario{background:linear-gradient(90deg,#c6d92e,#9dbf1f);color:#04150f}.strava{background:var(--laranja);color:#fff}
+  .claro{background:#123626;color:#c6d92e}.perigo{background:#fdeceb;color:#a11}
+  .aviso{background:#fff7e0;border:1px solid #ecd27a;border-radius:12px;padding:12px;margin:12px 0}
+  .ok{background:#e7f6e9;border:1px solid #9ed3a6;border-radius:12px;padding:12px;margin:12px 0}
+  .erro{background:#fdeceb;border:1px solid #f0a9a4;border-radius:12px;padding:12px;margin:12px 0}
+  nav{position:sticky;top:0;background:#04150f;border-bottom:2px solid #c6d92e;display:flex;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  nav button{flex:1;background:none;border-radius:0;margin:0;padding:16px 4px;font-size:17px;font-weight:900;font-style:italic;text-transform:uppercase;color:#d7e8dd}
+  nav button.ativo{color:#04150f;background:#c6d92e}
+  .oculto{display:none}.corrida{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ec}
+  .corrida button{width:auto;padding:6px 10px;margin:0;font-size:13px}
+  .foto{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #c6d92e;vertical-align:middle}
+  .fotoGrande{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #c6d92e;display:block;margin:0 auto 10px;background:#0a3527}
+  footer{text-align:center;color:var(--cinza);font-size:13px;padding:0 16px 20px}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icone-ibr-run.png" alt="IBR RUN" style="max-width:min(220px,60vw)">
+  <div class="selo">“Corramos com perseverança a carreira que nos está proposta” — Hebreus 12:1</div>
+  <h1>Bora Correr IBR</h1>
+  <img src="/corredores.webp" alt="Galera correndo" style="max-width:min(720px,94vw);margin-top:16px;border:2px solid #c6d92e">
+  <p class="sub" style="margin-top:12px">Meta travada pra todo mundo: <b>1.825 km no ano</b> (5 km por dia) · 1 km = 1 ponto</p>
+</header>
+<nav>
+  <button id="nav-ranking" class="ativo" onclick="aba('ranking')">🏆<br>Ranking</button>
+  <button id="nav-entrar" onclick="aba('entrar')">👟<br>Entrar</button>
+  <button id="nav-regras" onclick="aba('regras')">📋<br>Regras</button>
+</nav>
+<main>
+  <div id="recado"></div>
+  <section id="aba-ranking">
+    <div class="card"><h2>🏆 Pódio</h2><div class="podio" id="podio"><p>Carregando…</p></div></div>
+    <div class="card"><h2>Ranking completo — rumo aos 1.825 km</h2><div id="ranking"></div>
+      <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui em cima, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
+    </div>
+    <div class="card"><h2>⚡ Melhores paces da semana</h2><div id="paceSemana"><p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p></div></div>
+    <div class="card"><h2>💰 O prêmio</h2><p id="premio"></p>
+      <p>Cada participante entra com <b>R$ 200,00</b>. No fim do ano, o total premia os três primeiros do ranking: <b>1º lugar 50%</b>, <b>2º lugar 30%</b> e <b>3º lugar 20%</b>. O acerto do dinheiro é entre a galera, fora do site.</p>
+    </div>
+  </section>
+  <section id="aba-entrar" class="oculto">
+    <div class="card" id="cartaoLogin">
+      <h2>Entrar / me cadastrar</h2>
+      <label>Seu nome</label><input id="nome" autocomplete="name" placeholder="Ex.: Diego">
+      <label>Seu PIN (senha só sua, mínimo 4)</label><input id="pin" type="password" autocomplete="current-password" placeholder="Ex.: 1234">
+      <button class="primario" onclick="entrar()">Entrar</button>
+      <button class="claro" onclick="cadastrar()">Sou novo — me cadastrar</button>
+      <p><small>Depois de entrar, você conecta seu Strava no seu espaço. Conta grátis do Strava serve, ninguém precisa pagar.</small></p>
+    </div>
+    <div class="card oculto" id="meuEspaco">
+      <img id="minhaFoto" class="fotoGrande" alt="Foto do perfil"><h2 id="ola"></h2><div id="meuResumo"></div><label>Foto do perfil</label><input id="fotoInput" type="file" accept="image/*" onchange="enviarFoto(this)">
+      <a class="botao strava" id="btnStrava" href="/auth/strava">Conectar meu Strava</a>
+      <button class="primario oculto" id="btnSync" onclick="sincronizar()">Sincronizar minhas corridas agora</button>
+      <button class="claro oculto" id="btnDesconectar" onclick="desconectar()">Desconectar Strava</button>
+      <h3>Corri sem Strava — lançar manual</h3>
+      <label>Quilômetros</label><input id="kmManual" inputmode="decimal" placeholder="Ex.: 5,2">
+      <label>Data</label><input id="dataManual" type="date">
+      <button class="claro" onclick="lancarManual()">Lançar corrida</button>
+      <h3>Minhas corridas recentes</h3><div id="minhasCorridas"></div>
+      <button class="perigo" onclick="sair()">Sair</button>
+    </div>
+  </section>
+  <section id="aba-regras" class="oculto">
+    <div class="card"><h2>📋 Regras</h2>
+      <p><b>Meta do ano travada: 1.825 km pra todos</b> (5 km por dia). Conforme você corre, o que falta pra meta diminui no ranking.</p>
+      <p><b>Pontos:</b> 1 km = 1 ponto. Só contam corridas (corrida, trilha e virtual) dentro do ano do desafio, vindas do seu Strava ou lançadas manualmente.</p>
+      <p><b>Strava:</b> cada um conecta a própria conta, pode ser a grátis. Ninguém passa senha pra ninguém: a autorização é na tela do próprio Strava.</p>
+      <p><b>Prêmio:</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
+      <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora.</p>
+    </div>
+    <div class="card">
+      <h2>🔐 Área do organizador</h2>
+      <div id="orgLogin">
+        <label id="orgRotulo">Senha do organizador</label>
+        <input id="orgSenha" type="password" autocomplete="current-password">
+        <button class="primario" onclick="entrarOrganizador()">Entrar como organizador</button>
+      </div>
+      <div id="orgPainel" class="oculto">
+        <div class="ok" id="orgStatus"></div>
+        <label>Client ID do Strava (já preenchido)</label><input id="clientId">
+        <label>Client Secret (colar uma vez só)</label>
+        <input id="clientSecret" type="password" placeholder="Cola aqui o Segredo do cliente do Strava">
+        <label>Ano do desafio</label><input id="anoDesafio" inputmode="numeric">
+        <button class="strava" onclick="salvarConfig()">Salvar conexão com o Strava</button>
+        <button class="primario" onclick="syncTodos()">Sincronizar todos agora</button>
+        <a class="botao claro" href="/api/organizador/exportar.csv">Baixar ranking em planilha (CSV)</a>
+        <h3>Participantes</h3><div id="orgParticipantes"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Bora Correr IBR · 1.825 km no ano · Bora correr, galera! 🏃</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const dinheiro=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let dados=null;
+function recado(texto,tipo){ $('recado').innerHTML=texto?'<div class="'+(tipo||'ok')+'">'+esc(texto)+'</div>':''; }
+function aba(nome){
+  for(const n of ['ranking','entrar','regras']){
+    $('aba-'+n).classList.toggle('oculto',n!==nome);
+    $('nav-'+n).classList.toggle('ativo',n===nome);
+  }
+  document.querySelector('nav').scrollIntoView({behavior:'smooth'});
+  if(nome==='regras') estadoOrganizador();
+}
+async function api(caminho,opcoes){
+  const r=await fetch(caminho,Object.assign({headers:{'Content-Type':'application/json'}},opcoes||{}));
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.erro||'Deu erro. Tenta de novo.');
+  return j;
+}
+async function carregar(){
+  dados=await api('/api/estado');
+  const r=dados.ranking;
+  const medalhas=['🥇','🥈','🥉'];
+  const ordem=[r[1],r[0],r[2]];
+  $('podio').innerHTML=ordem.map((p,i)=>{
+    const pos=[2,1,3][i];
+    if(!p) return '<div class="lugar"><div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+pos+'º lugar</div><small>aguardando…</small></div>';
+    return '<div class="lugar '+(pos===1?'primeiro':'')+'">'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+esc(p.nome.split(' ').slice(0,2).join(' '))+'</div><div class="km">'+fmt(p.km)+' km</div><small>faltam '+fmt(p.faltamKm)+' km pra meta</small></div>';
+  }).join('');
+  $('vazio').classList.toggle('oculto',r.length>0);
+  $('ranking').innerHTML=r.map((p,i)=>
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+'</b>'+
+    '<small>Já correu '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta de 1.825 km<br>'+
+    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)</small>'+
+    '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
+    '<div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('');
+  const fmtPace=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' /km';
+  $('paceSemana').innerHTML=(dados.paceSemana&&dados.paceSemana.length)?dados.paceSemana.map((p,i)=>
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor corrida: '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
+    :'<p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p>';
+  const pr=dados.premio;
+  $('premio').innerHTML=r.length
+    ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
+    : 'Quando a galera entrar, aqui aparece o total do prêmio e quanto leva cada um do pódio.';
+  if(!dados.stravaPronto) recado('O organizador ainda precisa colar o Client Secret do Strava na aba Regras pra liberar a conexão. O cadastro já funciona.','aviso');
+  await carregarEu();
+}
+async function carregarEu(){
+  const eu=await api('/api/eu');
+  $('cartaoLogin').classList.toggle('oculto',eu.logado);
+  $('meuEspaco').classList.toggle('oculto',!eu.logado);
+  if(!eu.logado) return;
+  $('ola').textContent='Olá, '+eu.nome+'! 👟'; $('minhaFoto').src=eu.foto||'/icone-ibr-run.png';
+  const meu=dados.ranking.find(p=>p.nome===eu.nome);
+  $('meuResumo').innerHTML=meu?'<p>Você já correu <b>'+fmt(meu.km)+' km</b> e faltam <b>'+fmt(meu.faltamKm)+' km</b> pra meta de 1.825 km ('+fmt(meu.percentual)+'% feito) · <b>'+fmt(meu.pontos)+' pontos</b>.</p><div class="barra"><i style="width:'+meu.percentual+'%"></i></div>':'';
+  $('btnStrava').classList.toggle('oculto',eu.stravaConectado);
+  $('btnSync').classList.toggle('oculto',!eu.stravaConectado);
+  $('btnDesconectar').classList.toggle('oculto',!eu.stravaConectado);
+  if(eu.stravaConectado) $('meuResumo').innerHTML+='<p>Strava conectado ✓'+(eu.ultimaSync?' · última sincronização: '+new Date(eu.ultimaSync).toLocaleString('pt-BR'):'')+'</p>';
+  $('dataManual').value=new Date().toISOString().slice(0,10);
+  $('minhasCorridas').innerHTML=eu.corridas.length?eu.corridas.map(c=>
+    '<div class="corrida"><span>'+esc(c.data.split('-').reverse().join('/'))+' · '+esc(c.titulo)+' ('+(c.fonte==='strava'?'Strava':'manual')+')</span><b>'+fmt(c.km)+' km</b>'+
+    (c.fonte==='manual'?'<button class="perigo" onclick="apagarCorrida(\''+c.id+'\')">apagar</button>':'')+'</div>').join('')
+    :'<p>Nenhuma corrida ainda. Conecta o Strava ou lança manual aqui em cima.</p>';
+}
+async function cadastrar(){ try{ await api('/api/cadastro',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado('Cadastro feito! Agora conecta seu Strava aqui no seu espaço.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function entrar(){ try{ await api('/api/entrar',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado(''); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function enviarFoto(input){
+  const arq=input.files[0]; if(!arq)return;
+  const img=new Image(); img.onload=async()=>{
+    const c=document.createElement('canvas'); const lado=Math.min(img.width,img.height);
+    c.width=c.height=300; c.getContext('2d').drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,300,300);
+    try{ await api('/api/foto',{method:'POST',body:JSON.stringify({foto:c.toDataURL('image/jpeg',0.8)})}); recado('Foto do perfil salva!'); await carregar(); }
+    catch(e){ recado(e.message,'erro'); }
+  }; img.src=URL.createObjectURL(arq);
+}
+async function sair(){ await api('/api/sair',{method:'POST'}); await carregar(); }
+async function sincronizar(){ try{ const r=await api('/api/sincronizar',{method:'POST'}); recado('Sincronizado! '+r.novas+' corrida(s) nova(s).'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function desconectar(){ if(!confirm('Desconectar seu Strava? Suas corridas já somadas continuam no ranking.'))return; await api('/api/desconectar-strava',{method:'POST'}); await carregar(); }
+async function lancarManual(){ try{ await api('/api/corrida-manual',{method:'POST',body:JSON.stringify({km:$('kmManual').value,data:$('dataManual').value})}); $('kmManual').value=''; recado('Corrida lançada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function apagarCorrida(id){ await api('/api/corrida/'+id,{method:'DELETE'}); await carregar(); }
+async function estadoOrganizador(){
+  const o=await api('/api/organizador/estado');
+  $('orgRotulo').textContent=o.precisaCriarSenha?'Crie a senha do organizador (primeira vez, mínimo 6)':'Senha do organizador';
+  $('orgLogin').classList.toggle('oculto',o.logado);
+  $('orgPainel').classList.toggle('oculto',!o.logado);
+  if(o.logado){
+    $('clientId').value=o.clientId; $('anoDesafio').value=o.ano;
+    $('orgStatus').textContent=o.segredoSalvo?'Conexão com o Strava salva ✓ Todo mundo já pode conectar o Strava dele.':'Falta só colar o Client Secret aqui embaixo e salvar.';
+    $('orgParticipantes').innerHTML=o.participantes.length?o.participantes.map(p=>
+      '<div class="corrida"><span>'+esc(p.nome)+' · '+fmt(p.km)+' km'+(p.stravaConectado?' · Strava ✓':'')+'</span>'+
+      '<button class="perigo" data-remover="'+p.id+'" data-nome="'+esc(p.nome)+'">remover</button></div>').join(''):'<p>Nenhum participante ainda.</p>';
+    document.querySelectorAll('[data-remover]').forEach(b=>b.onclick=()=>removerParticipante(b.dataset.remover,b.dataset.nome));
+  }
+}
+async function entrarOrganizador(){ try{ await api('/api/organizador/entrar',{method:'POST',body:JSON.stringify({senha:$('orgSenha').value})}); await estadoOrganizador(); }catch(e){ recado(e.message,'erro'); } }
+async function salvarConfig(){ try{ await api('/api/organizador/config',{method:'POST',body:JSON.stringify({clientId:$('clientId').value,clientSecret:$('clientSecret').value,ano:$('anoDesafio').value})}); $('clientSecret').value=''; recado('Salvo! Conexão com o Strava pronta.'); await estadoOrganizador(); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function syncTodos(){ try{ const r=await api('/api/cron/sincronizar-todos'); recado('Sincronizados: '+r.sincronizados+' · falhas: '+r.falhas); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function removerParticipante(id,nome){ if(!confirm('Remover '+nome+' e as corridas dele?'))return; await api('/api/organizador/remover/'+id,{method:'POST'}); await estadoOrganizador(); await carregar(); }
+const params=new URLSearchParams(location.search);
+if(params.get('strava')==='conectado'){ recado('Strava conectado e corridas sincronizadas! 🎉'); aba('entrar'); }
+const erros={'entra-primeiro':'Entra ou cadastra-se primeiro, depois conecta o Strava.','strava-nao-configurado':'O organizador ainda não colou o Client Secret na aba Regras.','strava-cancelado':'Conexão com o Strava cancelada.','strava-falhou':'Não deu pra conectar com o Strava. Confere se o organizador salvou o Client Secret e se o domínio do site está no aplicativo do Strava.'};
+if(params.get('erro')) recado(erros[params.get('erro')]||'Deu erro.','erro');
+carregar().catch(e=>recado(e.message,'erro'));
+</script>
+</body>
+</html>
