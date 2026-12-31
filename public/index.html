@@ -62,7 +62,7 @@
   <section id="aba-ranking">
     <div class="card"><h2>🏆 Pódio</h2><div class="podio" id="podio"><p>Carregando…</p></div></div>
     <div class="card"><h2>Ranking completo — rumo aos 1.825 km</h2><div id="ranking"></div>
-      <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui embaixo, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
+      <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui em cima, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
     </div>
     <div class="card"><h2>💰 O prêmio</h2><p id="premio"></p>
       <p>Cada participante entra com <b>R$ 200,00</b>. No fim do ano, o total premia os três primeiros do ranking: <b>1º lugar 50%</b>, <b>2º lugar 30%</b> e <b>3º lugar 20%</b>. O acerto do dinheiro é entre a galera, fora do site.</p>
@@ -133,7 +133,7 @@ function aba(nome){
     $('aba-'+n).classList.toggle('oculto',n!==nome);
     $('nav-'+n).classList.toggle('ativo',n===nome);
   }
-  window.scrollTo({top:0,behavior:'smooth'});
+  document.querySelector('nav').scrollIntoView({behavior:'smooth'});
   if(nome==='regras') estadoOrganizador();
 }
 async function api(caminho,opcoes){
