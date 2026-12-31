@@ -67,6 +67,9 @@
       <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui em cima, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
     </div>
     <div class="card"><h2>⚡ Melhores paces da semana</h2><div id="paceSemana"><p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p></div></div>
+    <div class="card"><h2>📅 Desafio do mês</h2><div id="desafioMes"></div></div>
+    <div class="card"><h2>🤝 Meta da equipe</h2><div id="equipe"></div></div>
+    <div class="card"><h2>📸 Foto da corrida da semana</h2><div id="fotosSemana"></div></div>
     <div class="card"><h2>💰 O prêmio</h2><p id="premio"></p>
       <p>Cada participante entra com <b>R$ 200,00</b>. No fim do ano, o total premia os três primeiros do ranking: <b>1º lugar 50%</b>, <b>2º lugar 30%</b> e <b>3º lugar 20%</b>. O acerto do dinheiro é entre a galera, fora do site.</p>
     </div>
@@ -81,7 +84,7 @@
       <p><small>Depois de entrar, você conecta seu Strava no seu espaço. Conta grátis do Strava serve, ninguém precisa pagar.</small></p>
     </div>
     <div class="card oculto" id="meuEspaco">
-      <img id="minhaFoto" class="fotoGrande" alt="Foto do perfil"><h2 id="ola"></h2><div id="meuResumo"></div><div id="resumoAnterior"></div><label>Foto do perfil</label><input id="fotoInput" type="file" accept="image/*" onchange="enviarFoto(this)">
+      <img id="minhaFoto" class="fotoGrande" alt="Foto do perfil"><h2 id="ola"></h2><div id="meuResumo"></div><div id="resumoAnterior"></div><label>Foto da corrida da semana 📸</label><input id="fotoSemanaInput" type="file" accept="image/*" onchange="enviarFotoSemana(this)"><label>Foto do perfil</label><input id="fotoInput" type="file" accept="image/*" onchange="enviarFoto(this)">
       <a class="botao strava" id="btnStrava" href="/auth/strava">Conectar meu Strava</a>
       <button class="primario oculto" id="btnSync" onclick="sincronizar()">Sincronizar minhas corridas agora</button>
       <button class="claro oculto" id="btnDesconectar" onclick="desconectar()">Desconectar Strava</button>
@@ -157,7 +160,7 @@ async function carregar(){
   }).join('');
   $('vazio').classList.toggle('oculto',r.length>0);
   $('ranking').innerHTML=r.map((p,i)=>
-    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+'</b>'+
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+(p.sequenciaDias>1?' 🔥'+p.sequenciaDias+' dias':'')+'</b>'+
     '<small>Já correu '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta de 1.825 km<br>'+
     'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)</small>'+
     '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
@@ -166,6 +169,10 @@ async function carregar(){
   $('paceSemana').innerHTML=(dados.paceSemana&&dados.paceSemana.length)?dados.paceSemana.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor corrida: '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
     :'<p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p>';
+  const nomesMes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(dados.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
+  $('equipe').innerHTML='<p>Juntos já corremos <b>'+fmt(dados.equipe.km)+' km</b> de <b>'+fmt(dados.equipe.metaKm)+' km</b> ('+fmt(dados.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+dados.equipe.percentual+'%"></i></div>';
+  $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?dados.fotosSemana.map(f=>'<div style="margin:12px 0"><img src="'+f.foto+'" style="width:100%;border-radius:14px"><p><b>'+esc(f.autor)+'</b>'+(f.legenda?' · '+esc(f.legenda):'')+' · ❤️ '+f.votos+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button></div>').join(''):'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
   const pr=dados.premio;
   $('premio').innerHTML=r.length
     ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
@@ -197,6 +204,14 @@ async function carregarEu(){
     (c.fonte==='manual'?'<button class="perigo" onclick="apagarCorrida(\''+c.id+'\')">apagar</button>':'')+'</div>').join('')
     :'<p>Nenhuma corrida ainda. Conecta o Strava ou lança manual aqui em cima.</p>';
 }
+
+async function enviarFotoSemana(input){ const arq=input.files[0]; if(!arq) return;
+  const img=new Image(); img.onload=async function(){ const c=document.createElement('canvas'); const esc2=Math.min(1,900/img.width);
+    c.width=img.width*esc2; c.height=img.height*esc2; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    try{ await api('/api/foto-semana',{method:'POST',body:JSON.stringify({foto:c.toDataURL('image/jpeg',0.75)})}); recado('Foto da semana enviada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } };
+  img.src=URL.createObjectURL(arq); }
+async function votarFoto(idFoto){ try{ await api('/api/votar-foto/'+idFoto,{method:'POST',body:'{}'}); recado('Voto registrado! ❤️'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+
 async function cadastrar(){ try{ await api('/api/cadastro',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado('Cadastro feito! Agora conecta seu Strava aqui no seu espaço.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function entrar(){ try{ await api('/api/entrar',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado(''); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function enviarFoto(input){
