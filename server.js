@@ -219,6 +219,14 @@ app.post('/api/votar-foto/:id', async (req, res) => {
   alvo.votos.push(p.id); await salvar(); res.json({ ok: true });
 });
 
+
+app.post('/api/apagar-foto/:id', async (req, res) => {
+  const st = await carregar(); const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  st.fotosSemana = (st.fotosSemana || []).filter((f) => !(f.id === req.params.id && (f.participanteId === p.id || ehAdmin(req))));
+  await salvar(); res.json({ ok: true });
+});
+
 app.post('/api/corrida-manual', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
