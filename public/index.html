@@ -172,7 +172,7 @@ async function carregar(){
   const nomesMes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(dados.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
   $('equipe').innerHTML='<p>Juntos já corremos <b>'+fmt(dados.equipe.km)+' km</b> de <b>'+fmt(dados.equipe.metaKm)+' km</b> ('+fmt(dados.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+dados.equipe.percentual+'%"></i></div>';
-  $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?dados.fotosSemana.map(f=>'<div style="margin:12px 0"><img src="'+f.foto+'" style="width:100%;border-radius:14px"><p><b>'+esc(f.autor)+'</b>'+(f.legenda?' · '+esc(f.legenda):'')+' · ❤️ '+f.votos+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button> <button onclick="compartilharFoto(this)" data-autor="'+esc(f.autor)+'">📲 Stories com logo IBR</button></div>').join(''):'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
+  $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+dados.fotosSemana.map(f=>'<div><img src="'+f.foto+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px"><p style="font-size:13px;margin:4px 0"><b>'+esc(f.autor.split(' ')[0])+'</b> · ❤️ '+f.votos+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button> <button onclick="compartilharFoto(this)" data-autor="'+esc(f.autor)+'">📲 Stories com logo IBR</button> <button class="perigo" onclick="apagarFoto(\''+f.id+'\')">excluir minha foto</button></div>').join('')+'</div>':'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
   const pr=dados.premio;
   $('premio').innerHTML=r.length
     ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
@@ -221,8 +221,8 @@ async function compartilharFoto(botao){
   grad.addColorStop(0,'rgba(4,24,16,0)'); grad.addColorStop(1,'rgba(4,24,16,0.95)');
   x.fillStyle=grad; x.fillRect(0,1100,1080,820);
   x.fillStyle='#c8f31d'; x.fillRect(0,1560,1080,12);
-  const logo=new Image(); logo.src='/icone-ibr-run.png'; await logo.decode();
-  x.drawImage(logo,740,1600,300,300*logo.height/logo.width);
+  const logo=new Image(); logo.src='/logo-sem-fundo.png'; await logo.decode();
+  x.drawImage(logo,740,1560,300,300);
   x.textAlign='left';
   x.fillStyle='#ffffff'; x.font='italic bold 72px Archivo, Arial'; x.fillText('BORA CORRER',48,1645);
   x.fillStyle='#c8f31d'; x.fillText('IBR · 2027',48,1725);
@@ -238,6 +238,7 @@ async function compartilharFoto(botao){
   },'image/png');
 }
 
+async function apagarFoto(idFoto){ if(!confirm('Excluir essa foto?')) return; try{ await api('/api/apagar-foto/'+idFoto,{method:'POST',body:'{}'}); recado('Foto excluída.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function votarFoto(idFoto){ try{ await api('/api/votar-foto/'+idFoto,{method:'POST',body:'{}'}); recado('Voto registrado! ❤️'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 
 async function cadastrar(){ try{ await api('/api/cadastro',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado('Cadastro feito! Agora conecta seu Strava aqui no seu espaço.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
