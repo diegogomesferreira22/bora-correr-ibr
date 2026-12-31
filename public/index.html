@@ -7,37 +7,37 @@
 <meta name="description" content="Desafio de corrida entre amigos da igreja: ranking de quilometragem rumo aos 1.825 km no ano. 1 km = 1 ponto.">
 <link rel="icon" href="/icone-ibr-run.png">
 <style>
-  :root{--verde:#052e22;--verde2:#0a4634;--lima:#c6d92e;--laranja:#fc4c02;--fundo:#f2f5ef;--texto:#12241c;--cinza:#5b6b62}
+  :root{--verde:#04150f;--verde2:#0a4634;--lima:#c6d92e;--laranja:#fc4c02;--fundo:#071a12;--texto:#eef7ee;--cinza:#9db8a6}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
-  header{background:var(--verde);padding:14px 16px 20px;text-align:center}
-  header img{max-width:min(420px,92vw);width:100%;border-radius:14px;display:block;margin:0 auto}
-  .selo{color:var(--lima);font-weight:800;letter-spacing:.14em;font-size:12px;margin-top:14px;text-transform:uppercase}
-  h1{color:#fff;margin:4px 0 2px;font-size:34px} .sub{color:#d7e8dd;margin:0;font-size:15px}
+  header{background:linear-gradient(180deg,#04150f,#0a2e20);padding:14px 16px 20px;text-align:center}
+  header img{max-width:min(340px,88vw);box-shadow:0 10px 40px rgba(198,217,46,.25);width:100%;border-radius:14px;display:block;margin:0 auto}
+  .selo{display:inline-block;background:#c6d92e;color:#04150f;font-weight:900;letter-spacing:.14em;font-size:12px;margin-top:14px;text-transform:uppercase;padding:6px 14px;border-radius:99px}
+  h1{color:#fff;margin:4px 0 2px;font-size:38px;font-style:italic;text-transform:uppercase;letter-spacing:-.02em} .sub{color:#d7e8dd;margin:0;font-size:15px}
   main{max-width:760px;margin:0 auto;padding:16px 14px 90px}
-  .card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 2px 10px rgba(5,46,34,.08)}
-  h2{margin:0 0 12px;font-size:20px} h3{margin:18px 0 8px}
+  .card{background:linear-gradient(160deg,#0d2a1d,#081f15);border:1px solid #1c4a34;border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  h2{margin:0 0 12px;font-size:21px;text-transform:uppercase;font-style:italic;letter-spacing:.02em} h3{margin:18px 0 8px}
   .podio{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;align-items:end;text-align:center}
-  .lugar{background:var(--fundo);border-radius:16px;padding:14px 8px}
-  .lugar.primeiro{background:var(--verde);color:#fff;padding-top:26px}
+  .lugar{background:#123626;border-radius:16px;padding:14px 8px}
+  .lugar.primeiro{background:linear-gradient(180deg,#c6d92e,#8aa81a);color:#04150f;padding-top:30px;box-shadow:0 10px 30px rgba(198,217,46,.35)} .lugar.primeiro small{color:#23400f}
   .medalha{font-size:30px}.lugar .nome{font-weight:800;word-break:break-word}.lugar .km{font-size:22px;font-weight:900}
   .lugar small{color:var(--cinza)} .lugar.primeiro small{color:#cfe3d6}
-  .linha{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #e6ece4}
+  .linha{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #1c4a34}
   .linha:last-child{border-bottom:0}.pos{font-weight:900;font-size:18px;width:38px;text-align:center}
   .info{flex:1;min-width:0}.info b{display:block;word-break:break-word}.info small{color:var(--cinza)}
-  .barra{height:10px;background:#e3eadf;border-radius:99px;overflow:hidden;margin-top:6px}
+  .barra{height:10px;background:#1c4a34;border-radius:99px;overflow:hidden;margin-top:6px}
   .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--verde2),var(--lima));border-radius:99px}
   .pontos{text-align:right;font-weight:900}.pontos small{display:block;color:var(--cinza);font-weight:600}
-  input{width:100%;padding:13px;border:2px solid #d8e2d4;border-radius:12px;font-size:16px;margin:6px 0 12px;background:#fff}
+  input{width:100%;padding:13px;border:2px solid #1c4a34;color:#fff;border-radius:12px;font-size:16px;margin:6px 0 12px;background:#071a12}
   label{font-weight:700;font-size:14px}
   button,.botao{display:block;width:100%;padding:15px;border:0;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer;text-align:center;text-decoration:none;margin:8px 0}
-  .primario{background:var(--verde);color:#fff}.strava{background:var(--laranja);color:#fff}
-  .claro{background:#e9f0e4;color:var(--verde)}.perigo{background:#fdeceb;color:#a11}
+  .primario{background:linear-gradient(90deg,#c6d92e,#9dbf1f);color:#04150f}.strava{background:var(--laranja);color:#fff}
+  .claro{background:#123626;color:#c6d92e}.perigo{background:#fdeceb;color:#a11}
   .aviso{background:#fff7e0;border:1px solid #ecd27a;border-radius:12px;padding:12px;margin:12px 0}
   .ok{background:#e7f6e9;border:1px solid #9ed3a6;border-radius:12px;padding:12px;margin:12px 0}
   .erro{background:#fdeceb;border:1px solid #f0a9a4;border-radius:12px;padding:12px;margin:12px 0}
-  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #dde6da;display:flex;z-index:5}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#04150f;border-top:1px solid #1c4a34;display:flex;z-index:5}
   nav button{flex:1;background:none;border-radius:0;margin:0;padding:12px 4px;font-size:13px;color:var(--cinza)}
-  nav button.ativo{color:var(--verde);box-shadow:inset 0 3px 0 var(--lima)}
+  nav button.ativo{color:#c6d92e;box-shadow:inset 0 3px 0 var(--lima)}
   .oculto{display:none}.corrida{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ec}
   .corrida button{width:auto;padding:6px 10px;margin:0;font-size:13px}
   footer{text-align:center;color:var(--cinza);font-size:13px;padding:0 16px 20px}
