@@ -157,7 +157,7 @@ async function carregar(){
   }).join('');
   $('vazio').classList.toggle('oculto',r.length>0);
   $('ranking').innerHTML=r.map((p,i)=>
-    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+'</b>'+
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+'</b>'+
     '<small>Já correu '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta de 1.825 km<br>'+
     'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)</small>'+
     '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
