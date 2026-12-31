@@ -172,7 +172,7 @@ async function carregar(){
   const nomesMes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(dados.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
   $('equipe').innerHTML='<p>Juntos já corremos <b>'+fmt(dados.equipe.km)+' km</b> de <b>'+fmt(dados.equipe.metaKm)+' km</b> ('+fmt(dados.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+dados.equipe.percentual+'%"></i></div>';
-  $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?dados.fotosSemana.map(f=>'<div style="margin:12px 0"><img src="'+f.foto+'" style="width:100%;border-radius:14px"><p><b>'+esc(f.autor)+'</b>'+(f.legenda?' · '+esc(f.legenda):'')+' · ❤️ '+f.votos+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button></div>').join(''):'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
+  $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?dados.fotosSemana.map(f=>'<div style="margin:12px 0"><img src="'+f.foto+'" style="width:100%;border-radius:14px"><p><b>'+esc(f.autor)+'</b>'+(f.legenda?' · '+esc(f.legenda):'')+' · ❤️ '+f.votos+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button> <button onclick="compartilharFoto(this)" data-autor="'+esc(f.autor)+'">📲 Stories com logo IBR</button></div>').join(''):'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
   const pr=dados.premio;
   $('premio').innerHTML=r.length
     ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
@@ -210,6 +210,34 @@ async function enviarFotoSemana(input){ const arq=input.files[0]; if(!arq) retur
     c.width=img.width*esc2; c.height=img.height*esc2; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     try{ await api('/api/foto-semana',{method:'POST',body:JSON.stringify({foto:c.toDataURL('image/jpeg',0.75)})}); recado('Foto da semana enviada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } };
   img.src=URL.createObjectURL(arq); }
+
+async function compartilharFoto(botao){
+  const imgFoto=botao.parentElement.querySelector('img');
+  const c=document.createElement('canvas'); c.width=1080; c.height=1920; const x=c.getContext('2d');
+  const foto=new Image(); foto.src=imgFoto.src; await foto.decode();
+  const esc2=Math.max(1080/foto.width,1920/foto.height);
+  x.drawImage(foto,(1080-foto.width*esc2)/2,0,foto.width*esc2,foto.height*esc2);
+  const grad=x.createLinearGradient(0,1100,0,1920);
+  grad.addColorStop(0,'rgba(4,24,16,0)'); grad.addColorStop(1,'rgba(4,24,16,0.95)');
+  x.fillStyle=grad; x.fillRect(0,1100,1080,820);
+  x.fillStyle='#c8f31d'; x.fillRect(0,1560,1080,12);
+  const logo=new Image(); logo.src='/icone-ibr-run.png'; await logo.decode();
+  x.drawImage(logo,740,1600,300,300*logo.height/logo.width);
+  x.textAlign='left';
+  x.fillStyle='#ffffff'; x.font='italic bold 72px Archivo, Arial'; x.fillText('BORA CORRER',48,1645);
+  x.fillStyle='#c8f31d'; x.fillText('IBR · 2027',48,1725);
+  x.fillStyle='#ffffff'; x.font='bold 44px Archivo, Arial'; x.fillText((botao.dataset.autor||'').toUpperCase(),48,1805);
+  x.font='38px Archivo, Arial'; x.fillStyle='#dddddd'; x.fillText('meta 1.825 km · 5 km por dia',48,1865);
+  x.fillStyle='#c8f31d'; x.beginPath(); x.roundRect(48,60,422,80,40); x.fill();
+  x.fillStyle='#06281a'; x.font='bold 40px Archivo, Arial'; x.textAlign='center'; x.fillText('DESAFIO 2027',259,112);
+  c.toBlob(async function(blob){
+    const arq=new File([blob],'bora-correr-ibr.png',{type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[arq]})){ try{ await navigator.share({files:[arq],title:'Bora Correr IBR'}); return; }catch(e){} }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='bora-correr-ibr.png'; a.click();
+    recado('Imagem baixada! Abre o Instagram e posta nos Stories.');
+  },'image/png');
+}
+
 async function votarFoto(idFoto){ try{ await api('/api/votar-foto/'+idFoto,{method:'POST',body:'{}'}); recado('Voto registrado! ❤️'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 
 async function cadastrar(){ try{ await api('/api/cadastro',{method:'POST',body:JSON.stringify({nome:$('nome').value,pin:$('pin').value})}); recado('Cadastro feito! Agora conecta seu Strava aqui no seu espaço.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
