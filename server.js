@@ -323,7 +323,7 @@ async function sincronizar(st, p) {
       const registro = {
         id: existente ? existente.id : id(), participanteId: p.id, fonte: 'strava', stravaId: a.id,
         km: arred(a.distance / 1000), tempoSeg: a.moving_time || a.elapsed_time || 0, data: String(a.start_date_local || a.start_date).slice(0, 10),
-        titulo: a.name || 'Corrida',
+        titulo: a.name || 'Corrida', rota: (a.map && a.map.summary_polyline) || '',
       };
       if (existente) Object.assign(existente, registro);
       else { st.corridas.push(registro); novas++; }
