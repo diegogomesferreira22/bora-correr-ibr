@@ -81,7 +81,7 @@
       <p><small>Depois de entrar, você conecta seu Strava no seu espaço. Conta grátis do Strava serve, ninguém precisa pagar.</small></p>
     </div>
     <div class="card oculto" id="meuEspaco">
-      <img id="minhaFoto" class="fotoGrande" alt="Foto do perfil"><h2 id="ola"></h2><div id="meuResumo"></div><label>Foto do perfil</label><input id="fotoInput" type="file" accept="image/*" onchange="enviarFoto(this)">
+      <img id="minhaFoto" class="fotoGrande" alt="Foto do perfil"><h2 id="ola"></h2><div id="meuResumo"></div><div id="resumoAnterior"></div><label>Foto do perfil</label><input id="fotoInput" type="file" accept="image/*" onchange="enviarFoto(this)">
       <a class="botao strava" id="btnStrava" href="/auth/strava">Conectar meu Strava</a>
       <button class="primario oculto" id="btnSync" onclick="sincronizar()">Sincronizar minhas corridas agora</button>
       <button class="claro oculto" id="btnDesconectar" onclick="desconectar()">Desconectar Strava</button>
@@ -184,6 +184,12 @@ async function carregarEu(){
   $('btnStrava').classList.toggle('oculto',eu.stravaConectado);
   $('btnSync').classList.toggle('oculto',!eu.stravaConectado);
   $('btnDesconectar').classList.toggle('oculto',!eu.stravaConectado);
+  if(eu.logado && eu.stravaConectado){ api('/api/resumo-ano-anterior').then(function(r){
+    if(!r.conectado) return;
+    var meses=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    var horas=Math.floor(r.tempoSeg/3600), mins=Math.round((r.tempoSeg%3600)/60);
+    $('resumoAnterior').innerHTML='<div class="card" style="margin:12px 0"><h3>🏅 Seu '+r.ano+'</h3><p>Você correu <b>'+fmt(r.km)+' km</b> em <b>'+r.corridas+' corrida(s)</b>.</p><p>Maior corrida: <b>'+fmt(r.maiorKm)+' km</b>'+(r.melhorPaceSegKm?' · melhor pace: <b>'+fmtPace(r.melhorPaceSegKm)+'</b>':'')+'</p><p>Tempo correndo: <b>'+horas+'h'+String(mins).padStart(2,'0')+'</b>'+(r.melhorMes?' · melhor mês: <b>'+meses[r.melhorMes-1]+'</b> ('+fmt(r.melhorMesKm)+' km)':'')+'</p></div>';
+  }).catch(function(){}); }
   if(eu.stravaConectado) $('meuResumo').innerHTML+='<p>Strava conectado ✓'+(eu.ultimaSync?' · última sincronização: '+new Date(eu.ultimaSync).toLocaleString('pt-BR'):'')+'</p>';
   $('dataManual').value=new Date().toISOString().slice(0,10);
   $('minhasCorridas').innerHTML=eu.corridas.length?eu.corridas.map(c=>
