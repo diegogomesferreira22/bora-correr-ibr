@@ -211,12 +211,36 @@ async function enviarFotoSemana(input){ const arq=input.files[0]; if(!arq) retur
     try{ await api('/api/foto-semana',{method:'POST',body:JSON.stringify({foto:c.toDataURL('image/jpeg',0.75)})}); recado('Foto da semana enviada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } };
   img.src=URL.createObjectURL(arq); }
 
+
+function decodificarRota(str){ const pts=[]; let i=0,lat=0,lon=0;
+  while(i<str.length){ let b,shift=0,result=0; do{ b=str.charCodeAt(i++)-63; result|=(b&31)<<shift; shift+=5; }while(b>=32);
+    lat+= (result&1)?~(result>>1):(result>>1); shift=0; result=0;
+    do{ b=str.charCodeAt(i++)-63; result|=(b&31)<<shift; shift+=5; }while(b>=32);
+    lon+= (result&1)?~(result>>1):(result>>1); pts.push([lat/1e5,lon/1e5]); } return pts; }
+
 async function compartilharFoto(botao){
   const imgFoto=botao.parentElement.querySelector('img');
   const c=document.createElement('canvas'); c.width=1080; c.height=1920; const x=c.getContext('2d');
   const foto=new Image(); foto.src=imgFoto.src; await foto.decode();
   const esc2=Math.max(1080/foto.width,1920/foto.height);
   x.drawImage(foto,(1080-foto.width*esc2)/2,0,foto.width*esc2,foto.height*esc2);
+
+  try{ const euDados=await api('/api/eu'); const corrida=(euDados.corridas||[]).find(c=>c.rota);
+    if(corrida){ const pace=corrida.tempoSeg&&corrida.km?Math.round(corrida.tempoSeg/corrida.km):0;
+      const tempo=corrida.tempoSeg?Math.floor(corrida.tempoSeg/60)+':'+String(corrida.tempoSeg%60).padStart(2,'0'):'';
+      const itens=[[fmt(corrida.km)+' km','Distância'],[tempo,'Tempo'],[pace?Math.floor(pace/60)+':'+String(pace%60).padStart(2,'0')+' /km':'','Ritmo']];
+      x.textAlign='left'; x.shadowColor='rgba(0,0,0,0.7)'; x.shadowBlur=8;
+      itens.forEach(function(it,i){ if(!it[0]) return; const y=1180+i*120;
+        x.fillStyle='#ffffff'; x.font='bold 62px Archivo, Arial'; x.fillText(it[0],60,y);
+        x.font='34px Archivo, Arial'; x.fillText(it[1],60,y+52); });
+      const pts=decodificarRota(corrida.rota);
+      if(pts.length>1){ const lats=pts.map(p=>p[0]), lons=pts.map(p=>p[1]);
+        const minLa=Math.min(...lats),maxLa=Math.max(...lats),minLo=Math.min(...lons),maxLo=Math.max(...lons);
+        x.strokeStyle='rgba(255,255,255,0.95)'; x.lineWidth=9; x.lineJoin='round'; x.beginPath();
+        pts.forEach((p,i)=>{ const px=560+(p[1]-minLo)/((maxLo-minLo)||1)*440; const py=1480-(p[0]-minLa)/((maxLa-minLa)||1)*320; i?x.lineTo(px,py):x.moveTo(px,py); });
+        x.stroke(); }
+      x.shadowBlur=0; }
+  }catch(e){}
   const grad=x.createLinearGradient(0,1100,0,1920);
   grad.addColorStop(0,'rgba(4,24,16,0)'); grad.addColorStop(1,'rgba(4,24,16,0.95)');
   x.fillStyle=grad; x.fillRect(0,1100,1080,820);
