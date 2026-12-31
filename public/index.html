@@ -47,7 +47,7 @@
 <body>
 <header>
   <img src="/icone-ibr-run.png" alt="IBR RUN" style="max-width:min(220px,60vw)">
-  <div class="selo">Aposta de corrida · <span id="anoTopo">2027</span></div>
+  <div class="selo">Um passo de cada vez, rumo à meta · <span id="anoTopo">2027</span></div>
   <h1>Bora Correr IBR</h1>
   <img src="/corredores.webp" alt="Galera correndo" style="max-width:min(720px,94vw);margin-top:16px;border:2px solid #c6d92e">
   <p class="sub" style="margin-top:12px">Meta travada pra todo mundo: <b>1.825 km no ano</b> (5 km por dia) · 1 km = 1 ponto</p>
@@ -59,7 +59,7 @@
     <div class="card"><h2>Ranking completo — rumo aos 1.825 km</h2><div id="ranking"></div>
       <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui embaixo, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
     </div>
-    <div class="card"><h2>💰 A aposta</h2><p id="premio"></p>
+    <div class="card"><h2>💰 O prêmio</h2><p id="premio"></p>
       <p>Cada participante entra com <b>R$ 200,00</b>. No fim do ano, o total premia os três primeiros do ranking: <b>1º lugar 50%</b>, <b>2º lugar 30%</b> e <b>3º lugar 20%</b>. O acerto do dinheiro é entre a galera, fora do site.</p>
     </div>
   </section>
@@ -90,7 +90,7 @@
       <p><b>Meta do ano travada: 1.825 km pra todos</b> (5 km por dia). Conforme você corre, o que falta pra meta diminui no ranking.</p>
       <p><b>Pontos:</b> 1 km = 1 ponto. Só contam corridas (corrida, trilha e virtual) dentro do ano do desafio, vindas do seu Strava ou lançadas manualmente.</p>
       <p><b>Strava:</b> cada um conecta a própria conta, pode ser a grátis. Ninguém passa senha pra ninguém: a autorização é na tela do próprio Strava.</p>
-      <p><b>Aposta:</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
+      <p><b>Prêmio:</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
       <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora.</p>
     </div>
     <div class="card">
@@ -162,7 +162,7 @@ async function carregar(){
   const pr=dados.premio;
   $('premio').innerHTML=r.length
     ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
-    : 'Quando a galera entrar, aqui aparece o total da aposta e quanto leva cada um do pódio.';
+    : 'Quando a galera entrar, aqui aparece o total do prêmio e quanto leva cada um do pódio.';
   if(!dados.stravaPronto) recado('O organizador ainda precisa colar o Client Secret do Strava na aba Regras pra liberar a conexão. O cadastro já funciona.','aviso');
   await carregarEu();
 }
