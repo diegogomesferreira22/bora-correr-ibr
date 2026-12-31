@@ -29,7 +29,6 @@ function estadoInicial() {
   };
 }
 async function carregar() {
-  if (estado) return estado;
   if (pool) {
     await pool.query('CREATE TABLE IF NOT EXISTS app_state (id INT PRIMARY KEY, data JSONB NOT NULL)');
     const r = await pool.query('SELECT data FROM app_state WHERE id=1');
@@ -91,7 +90,7 @@ function rankingDe(st) {
     const hoje = new Date().toISOString().slice(0, 10);
     const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
     return {
-      id: p.id, nome: p.nome, km, pontos: km,
+      id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: km,
       faltamKm: arred(Math.max(0, META_KM - km)),
       percentual: Math.min(100, arred((km / META_KM) * 100)),
       corridas: corridas.length,
@@ -100,6 +99,16 @@ function rankingDe(st) {
       stravaConectado: !!p.strava, ultimaSync: p.ultimaSync || null,
     };
   }).sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
+}
+function paceSemanaDe(st) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+  return st.participantes.map((p) => {
+    const corridas = st.corridas.filter((c) => c.participanteId === p.id && c.data >= seteDias && c.data <= hoje && c.km >= 1 && c.tempoSeg > 0);
+    if (!corridas.length) return null;
+    const melhor = corridas.reduce((m, c) => (c.tempoSeg / c.km < m.tempoSeg / m.km ? c : m));
+    return { nome: p.nome, foto: p.foto || '', paceSegKm: Math.round(melhor.tempoSeg / melhor.km), km: melhor.km, data: melhor.data };
+  }).filter(Boolean).sort((a, b) => a.paceSegKm - b.paceSegKm);
 }
 function eu(req, st) {
   const pid = lerAssinado(cookie(req, 'corredor'));
@@ -113,7 +122,7 @@ app.get('/api/estado', async (req, res) => {
   const ranking = rankingDe(st);
   const totalPremio = ranking.length * 200;
   res.json({
-    metaKm: META_KM, ano: st.config.ano, ranking,
+    metaKm: META_KM, ano: st.config.ano, ranking, paceSemana: paceSemanaDe(st),
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
     stravaPronto: !!(st.config.clientSecret || process.env.STRAVA_CLIENT_SECRET),
     bancoPermanente: !!pool,
@@ -152,7 +161,16 @@ app.get('/api/eu', async (req, res) => {
   if (!p) return res.json({ logado: false });
   const minhas = st.corridas.filter((c) => c.participanteId === p.id)
     .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 30);
-  res.json({ logado: true, nome: p.nome, stravaConectado: !!p.strava, ultimaSync: p.ultimaSync, corridas: minhas });
+  res.json({ logado: true, nome: p.nome, foto: p.foto||'', stravaConectado: !!p.strava, ultimaSync: p.ultimaSync, corridas: minhas });
+});
+
+app.post('/api/foto', async (req, res) => {
+  const st = await carregar(); const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
+  const foto = String(req.body.foto || '');
+  if (foto && (!foto.startsWith('data:image/') || foto.length > 400000))
+    return res.status(400).json({ erro: 'Foto muito grande. Escolhe outra.' });
+  p.foto = foto; await salvar(); res.json({ ok: true });
 });
 
 // Lançamento manual (pra quem correu sem Strava)
@@ -251,7 +269,7 @@ async function sincronizar(st, p) {
       const existente = st.corridas.find((c) => c.stravaId === a.id);
       const registro = {
         id: existente ? existente.id : id(), participanteId: p.id, fonte: 'strava', stravaId: a.id,
-        km: arred(a.distance / 1000), data: String(a.start_date_local || a.start_date).slice(0, 10),
+        km: arred(a.distance / 1000), tempoSeg: a.moving_time || a.elapsed_time || 0, data: String(a.start_date_local || a.start_date).slice(0, 10),
         titulo: a.name || 'Corrida',
       };
       if (existente) Object.assign(existente, registro);
