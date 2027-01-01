@@ -91,6 +91,20 @@ function porCookie(res, nome, valor, dias = 180) {
   res.setHeader('Set-Cookie', `${nome}=${encodeURIComponent(valor)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${dias * 86400}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 }
 const arred = (n) => Math.round(n * 10) / 10;
+// Melhor pace = menor tempo por km numa corrida de pelo menos 1 km com
+// tempo registrado (mesmo critério dos "Melhores paces da semana").
+// Sem corrida com tempo, retorna null e a pessoa fica atrás no desempate.
+function melhorPaceSegKm(corridas) {
+  const comPace = corridas.filter((c) => c.km >= 1 && c.tempoSeg > 0);
+  return comPace.length ? Math.min(...comPace.map((c) => c.tempoSeg / c.km)) : null;
+}
+// Empate de km: fica na frente quem tem o melhor pace; sem pace, atrás
+// de quem tem; persistindo o empate, ordem alfabética.
+function desempatePace(a, b) {
+  const pa = a.melhorPaceSegKm == null ? Infinity : a.melhorPaceSegKm;
+  const pb = b.melhorPaceSegKm == null ? Infinity : b.melhorPaceSegKm;
+  return pa - pb || a.nome.localeCompare(b.nome);
+}
 
 function rankingDe(st) {
   return st.participantes.map((p) => {
@@ -103,6 +117,7 @@ function rankingDe(st) {
       faltamKm: arred(Math.max(0, META_KM - km)),
       percentual: Math.min(100, arred((km / META_KM) * 100)),
       corridas: corridas.length,
+      melhorPaceSegKm: melhorPaceSegKm(corridas),
       kmHoje: arred(corridas.filter((c) => c.data === hoje).reduce((s, c) => s + c.km, 0)),
       km7dias: arred(corridas.filter((c) => c.data >= seteDias && c.data <= hoje).reduce((s, c) => s + c.km, 0)),
       stravaConectado: !!p.strava, ultimaSync: p.ultimaSync || null,
@@ -110,7 +125,7 @@ function rankingDe(st) {
         if (!dias.has(d.toISOString().slice(0, 10))) d = new Date(Date.now() - 864e5);
         while (dias.has(d.toISOString().slice(0, 10))) { n++; d = new Date(d.getTime() - 864e5); } return n; })(),
     };
-  }).sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
+  }).sort((a, b) => b.km - a.km || desempatePace(a, b));
 }
 function paceSemanaDe(st) {
   const hoje = new Date().toISOString().slice(0, 10);
@@ -127,9 +142,12 @@ function semanaAtual() { const d = new Date(); const jan1 = new Date(d.getFullYe
   return d.getFullYear() + '-S' + Math.ceil((((d - jan1) / 864e5) + jan1.getDay() + 1) / 7); }
 function desafioMesDe(st) {
   const mes = new Date().toISOString().slice(0, 7);
-  return st.participantes.map((p) => ({ nome: p.nome, foto: p.foto || '',
-    km: arred(st.corridas.filter((c) => c.participanteId === p.id && c.data.slice(0, 7) === mes).reduce((s, c) => s + c.km, 0)) }))
-    .sort((a, b) => b.km - a.km || a.nome.localeCompare(b.nome));
+  return st.participantes.map((p) => {
+    const corridas = st.corridas.filter((c) => c.participanteId === p.id && c.data.slice(0, 7) === mes);
+    return { nome: p.nome, foto: p.foto || '',
+      km: arred(corridas.reduce((s, c) => s + c.km, 0)),
+      melhorPaceSegKm: melhorPaceSegKm(corridas) };
+  }).sort((a, b) => b.km - a.km || desempatePace(a, b));
 }
 function fotosSemanaDe(st) {
   const sem = semanaAtual();
