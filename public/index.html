@@ -90,6 +90,7 @@
       <button class="claro oculto" id="btnDesconectar" onclick="desconectar()">Desconectar Strava</button>
       <h3>Corri sem Strava — lançar manual</h3>
       <label>Quilômetros</label><input id="kmManual" inputmode="decimal" placeholder="Ex.: 5,2">
+      <label>Tempo da corrida (minutos)</label><input id="tempoManual" inputmode="decimal" placeholder="Ex.: 30">
       <label>Data</label><input id="dataManual" type="date">
       <button class="claro" onclick="lancarManual()">Lançar corrida</button>
       <h3>Minhas corridas recentes</h3><div id="minhasCorridas"></div>
@@ -279,7 +280,7 @@ async function enviarFoto(input){
 async function sair(){ await api('/api/sair',{method:'POST'}); await carregar(); }
 async function sincronizar(){ try{ const r=await api('/api/sincronizar',{method:'POST'}); recado('Sincronizado! '+r.novas+' corrida(s) nova(s).'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function desconectar(){ if(!confirm('Desconectar seu Strava? Suas corridas já somadas continuam no ranking.'))return; await api('/api/desconectar-strava',{method:'POST'}); await carregar(); }
-async function lancarManual(){ try{ await api('/api/corrida-manual',{method:'POST',body:JSON.stringify({km:$('kmManual').value,data:$('dataManual').value})}); $('kmManual').value=''; recado('Corrida lançada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function lancarManual(){ try{ await api('/api/corrida-manual',{method:'POST',body:JSON.stringify({km:$('kmManual').value,tempoSeg:Math.round((parseFloat(String($('tempoManual').value).replace(',','.'))||0)*60),data:$('dataManual').value})}); $('kmManual').value=''; $('tempoManual').value=''; recado('Corrida lançada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function apagarCorrida(id){ await api('/api/corrida/'+id,{method:'DELETE'}); await carregar(); }
 async function estadoOrganizador(){
   const o=await api('/api/organizador/estado');
