@@ -236,7 +236,8 @@ app.post('/api/corrida-manual', async (req, res) => {
   if (!(km > 0 && km <= 1825)) return res.status(400).json({ erro: 'Quilômetros inválidos.' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || parseInt(data.slice(0, 4), 10) !== st.config.ano)
     return res.status(400).json({ erro: `A data tem que ser do ano do desafio (${st.config.ano}).` });
-  st.corridas.push({ id: id(), participanteId: p.id, fonte: 'manual', stravaId: null, km: arred(km), data, titulo: 'Corrida manual' });
+  const tempoSeg = Math.max(0, Math.min(86400, parseInt(req.body.tempoSeg, 10) || 0));
+  st.corridas.push({ id: id(), participanteId: p.id, fonte: 'manual', stravaId: null, km: arred(km), tempoSeg, data, titulo: 'Corrida manual' });
   await salvar(); res.json({ ok: true });
 });
 
