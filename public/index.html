@@ -103,7 +103,7 @@
       <p><b>Pontos:</b> 1 km = 1 ponto. Só contam corridas (corrida, trilha e virtual) dentro do ano do desafio, vindas do seu Strava ou lançadas manualmente.</p>
       <p><b>Strava:</b> cada um conecta a própria conta, pode ser a grátis. Ninguém passa senha pra ninguém: a autorização é na tela do próprio Strava.</p>
       <p><b>Prêmio:</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
-      <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora.</p>
+      <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora. <b>Empate de quilômetros:</b> fica na frente quem tem o melhor pace (menor tempo por km numa corrida de pelo menos 1 km).</p>
     </div>
     <div class="card">
       <h2>🔐 Área do organizador</h2>
@@ -160,13 +160,13 @@ async function carregar(){
     return '<div class="lugar '+(pos===1?'primeiro':'')+'">'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+esc(p.nome.split(' ').slice(0,2).join(' '))+'</div><div class="km">'+fmt(p.km)+' km</div><small>faltam '+fmt(p.faltamKm)+' km pra meta</small></div>';
   }).join('');
   $('vazio').classList.toggle('oculto',r.length>0);
+  const fmtPace=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' /km';};
   $('ranking').innerHTML=r.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+(p.sequenciaDias>1?' 🔥'+p.sequenciaDias+' dias':'')+'</b>'+
     '<small>Já correu '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta de 1.825 km<br>'+
-    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)</small>'+
+    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)'+(p.melhorPaceSegKm?' · melhor pace '+fmtPace(p.melhorPaceSegKm):'')+'</small>'+
     '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
     '<div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('');
-  const fmtPace=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' /km';
   $('paceSemana').innerHTML=(dados.paceSemana&&dados.paceSemana.length)?dados.paceSemana.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor corrida: '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
     :'<p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p>';
