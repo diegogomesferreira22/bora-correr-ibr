@@ -5,7 +5,16 @@ const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
-app.use(express.json({ limit: '200kb' }));
+// 1mb: foto da semana vai em base64 (rota aceita até 600 mil caracteres);
+// com 200kb o Express recusava a foto do celular antes de chegar na rota.
+app.use(express.json({ limit: '1mb' }));
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large')
+    return res.status(413).json({ erro: 'Foto muito grande. Escolhe outra foto.' });
+  if (err && err.type === 'entity.parse.failed')
+    return res.status(400).json({ erro: 'Não consegui ler o envio. Tenta de novo.' });
+  next(err);
+});
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -126,7 +135,14 @@ function fotosSemanaDe(st) {
   const sem = semanaAtual();
   return (st.fotosSemana || []).filter((f) => f.semana === sem).map((f) => {
     const autor = st.participantes.find((p) => p.id === f.participanteId);
-    return { id: f.id, autor: autor ? autor.nome : '', foto: f.foto, legenda: f.legenda || '', votos: (f.votos || []).length };
+    // Dados da última corrida do autor viajam junto com a foto (snapshot
+    // guardado no upload). Foto antiga, sem snapshot: usa a última corrida
+    // atual do autor, pra galeria/Stories não pegarem a corrida de quem vê.
+    const ultima = f.corrida || st.corridas.filter((c) => c.participanteId === f.participanteId)
+      .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data)))[0] || null;
+    return { id: f.id, autor: autor ? autor.nome : '', foto: f.foto, legenda: f.legenda || '',
+      votos: (f.votos || []).length, comDados: !!f.comDados,
+      corrida: ultima ? { km: ultima.km, tempoSeg: ultima.tempoSeg || 0, data: ultima.data, titulo: ultima.titulo || '', rota: ultima.rota || '' } : null };
   }).sort((a, b) => b.votos - a.votos);
 }
 
@@ -184,7 +200,7 @@ app.get('/api/eu', async (req, res) => {
   const p = eu(req, st);
   if (!p) return res.json({ logado: false });
   const minhas = st.corridas.filter((c) => c.participanteId === p.id)
-    .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 30);
+    .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data))).slice(0, 30);
   res.json({ logado: true, nome: p.nome, foto: p.foto||'', stravaConectado: !!p.strava, ultimaSync: p.ultimaSync, corridas: minhas });
 });
 
@@ -206,7 +222,14 @@ app.post('/api/foto-semana', async (req, res) => {
   if (!foto.startsWith('data:image/') || foto.length > 600000) return res.status(400).json({ erro: 'Foto muito grande. Escolhe outra.' });
   st.fotosSemana = st.fotosSemana || [];
   const sem = semanaAtual();
-  st.fotosSemana.push({ id: id(), participanteId: p.id, semana: sem, foto, legenda: String(req.body.legenda || '').slice(0, 80), votos: [] });
+  // Snapshot da última corrida do autor: os dados sobem junto com a foto
+  // e não mudam depois, mesmo se ele correr de novo.
+  const ultima = st.corridas.filter((c) => c.participanteId === p.id)
+    .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data)))[0] || null;
+  st.fotosSemana.push({ id: id(), participanteId: p.id, semana: sem, foto,
+    legenda: String(req.body.legenda || '').slice(0, 80), votos: [],
+    comDados: !!req.body.comDados,
+    corrida: ultima ? { km: ultima.km, tempoSeg: ultima.tempoSeg || 0, data: ultima.data, titulo: ultima.titulo || '', rota: ultima.rota || '' } : null });
   await salvar(); res.json({ ok: true });
 });
 app.post('/api/votar-foto/:id', async (req, res) => {
@@ -327,6 +350,7 @@ async function sincronizar(st, p) {
         id: existente ? existente.id : id(), participanteId: p.id, fonte: 'strava', stravaId: a.id,
         km: arred(a.distance / 1000), tempoSeg: a.moving_time || a.elapsed_time || 0, data: String(a.start_date_local || a.start_date).slice(0, 10),
         titulo: a.name || 'Corrida', rota: (a.map && a.map.summary_polyline) || '',
+        inicio: a.start_date_local || a.start_date || '',
       };
       if (existente) Object.assign(existente, registro);
       else { st.corridas.push(registro); novas++; }
