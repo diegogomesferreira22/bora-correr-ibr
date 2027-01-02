@@ -39,7 +39,10 @@
   nav{position:sticky;top:0;background:#04150f;border-bottom:2px solid #c6d92e;display:flex;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.4)}
   nav button{flex:1;background:none;border-radius:0;margin:0;padding:16px 4px;font-size:17px;font-weight:900;font-style:italic;text-transform:uppercase;color:#d7e8dd}
   nav button.ativo{color:#04150f;background:#c6d92e}
-  .oculto{display:none}.corrida{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ec}
+  .oculto{display:none}
+  .modalidades{display:flex;gap:8px;margin:14px 0 0}
+  .modalidades button{flex:1;margin:0;background:#123626;color:#d7e8dd;border:2px solid #1c4a34}
+  .modalidades button.ativo{background:#c6d92e;color:#04150f;border-color:#c6d92e}.corrida{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ec}
   .corrida button{width:auto;padding:6px 10px;margin:0;font-size:13px}
   .foto{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #c6d92e;vertical-align:middle}
   .fotoGrande{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #c6d92e;display:block;margin:0 auto 10px;background:#0a3527}
@@ -66,17 +69,25 @@
 </nav>
 <main>
   <div id="recado"></div>
+  <div class="modalidades" role="tablist" aria-label="Escolhe a área">
+    <button id="modo-corrida" onclick="trocarModo('corrida')">🏃 Corrida</button>
+    <button id="modo-pedal" onclick="trocarModo('pedal')">🚴 Pedal</button>
+  </div>
   <section id="aba-ranking">
     <div class="card"><h2>🏆 Pódio</h2><div class="podio" id="podio"><p>Carregando…</p></div></div>
-    <div class="card"><h2>Ranking completo — rumo aos 1.825 km</h2><div id="ranking"></div>
+    <div class="card"><h2 id="tituloRanking">Ranking completo — rumo aos 1.825 km</h2><div id="ranking"></div>
       <p id="vazio" class="oculto">Ninguém entrou ainda. Seja o primeiro: toque em <b>Entrar</b> aqui em cima, cadastre-se e conecte seu Strava (pode ser a conta grátis).</p>
     </div>
-    <div class="card"><h2>⚡ Melhores paces da semana</h2><div id="paceSemana"><p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p></div></div>
+    <div class="card"><h2 id="tituloPace">⚡ Melhores paces da semana</h2><div id="paceSemana"><p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p></div></div>
     <div class="card"><h2>📅 Desafio do mês</h2><div id="desafioMes"></div></div>
     <div class="card"><h2>🤝 Meta da equipe</h2><div id="equipe"></div></div>
-    <div class="card"><h2>📸 Foto da corrida da semana</h2><div id="fotosSemana"></div></div>
-    <div class="card"><h2>💰 O prêmio</h2><p id="premio"></p>
+    <div class="card" id="cardFotoSemana"><h2>📸 Foto da corrida da semana</h2><div id="fotosSemana"></div></div>
+    <div class="card" id="cardPremio"><h2>💰 O prêmio</h2><p id="premio"></p>
       <p>Cada participante entra com <b>R$ 200,00</b>. No fim do ano, o total premia os três primeiros do ranking: <b>1º lugar 50%</b>, <b>2º lugar 30%</b> e <b>3º lugar 20%</b>. O acerto do dinheiro é entre a galera, fora do site.</p>
+    </div>
+    <div class="card oculto" id="cardPedalInfo"><h2>🚴 Área do Pedal</h2>
+      <p>Ranking e meta do pedal são <b>separados</b> da corrida: pedal não soma na meta da corrida e corrida não soma na meta do pedal.</p>
+      <p>Aqui <b>não tem R$ 200, prêmio nem aposta</b> — é só pedalar e acompanhar. Meta do pedal: <b>15 km por dia · 5.475 km no ano</b>.</p>
     </div>
   </section>
   <section id="aba-entrar" class="oculto">
@@ -103,14 +114,14 @@
         <button class="primario" type="button" id="btnSalvarFotoPerfil" onclick="salvarFotoPerfil()">Salvar foto assim ✓</button>
       </div>
       <a class="botao strava" id="btnStrava" href="/auth/strava">Conectar meu Strava</a>
-      <button class="primario oculto" id="btnSync" onclick="sincronizar()">Sincronizar minhas corridas agora</button>
+      <button class="primario oculto" id="btnSync" onclick="sincronizar()">Sincronizar minhas atividades agora</button>
       <button class="claro oculto" id="btnDesconectar" onclick="desconectar()">Desconectar Strava</button>
-      <h3>Corri sem Strava — lançar manual</h3>
+      <h3 id="tituloManual">Corri sem Strava — lançar manual</h3>
       <label>Quilômetros</label><input id="kmManual" inputmode="decimal" placeholder="Ex.: 5,2">
-      <label>Tempo da corrida (minutos)</label><input id="tempoManual" inputmode="decimal" placeholder="Ex.: 30">
+      <label id="rotuloTempoManual">Tempo da corrida (minutos)</label><input id="tempoManual" inputmode="decimal" placeholder="Ex.: 30">
       <label>Data</label><input id="dataManual" type="date">
-      <button class="claro" onclick="lancarManual()">Lançar corrida</button>
-      <h3>Minhas corridas recentes</h3><div id="minhasCorridas"></div>
+      <button class="claro" onclick="lancarManual()" id="btnManual">Lançar corrida</button>
+      <h3 id="tituloMinhas">Minhas corridas recentes</h3><div id="minhasCorridas"></div>
       <button class="perigo" onclick="sair()">Sair</button>
     </div>
   </section>
@@ -119,7 +130,8 @@
       <p><b>Meta do ano travada: 1.825 km pra todos</b> (5 km por dia). Conforme você corre, o que falta pra meta diminui no ranking.</p>
       <p><b>Pontos:</b> 1 km = 1 ponto. Só contam corridas (corrida, trilha e virtual) dentro do ano do desafio, vindas do seu Strava ou lançadas manualmente.</p>
       <p><b>Strava:</b> cada um conecta a própria conta, pode ser a grátis. Ninguém passa senha pra ninguém: a autorização é na tela do próprio Strava.</p>
-      <p><b>Prêmio:</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
+      <p><b>Prêmio (só corrida):</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
+      <p><b>🚴 Pedal:</b> área separada, com ranking e meta próprios (15 km por dia · 5.475 km no ano). Contam pedaladas do Strava (bike, virtual e e-bike) ou lançadas manualmente na área Pedal. Pedal não soma na corrida, e no pedal não tem R$ 200, prêmio nem aposta.</p>
       <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora. <b>Empate de quilômetros:</b> fica na frente quem tem o melhor pace (menor tempo por km numa corrida de pelo menos 1 km).</p>
     </div>
     <div class="card">
@@ -154,6 +166,9 @@ const fmt=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFr
 const dinheiro=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let dados=null;
+let modo=localStorage.getItem('ibr-modo')==='pedal'?'pedal':'corrida';
+let euDados=null;
+function trocarModo(m){ modo=m==='pedal'?'pedal':'corrida'; localStorage.setItem('ibr-modo',modo); if(dados) renderizar(); }
 function recado(texto,tipo){ $('recado').innerHTML=texto?'<div class="'+(tipo||'ok')+'">'+esc(texto)+'</div>':''; }
 function aba(nome){
   for(const n of ['ranking','entrar','regras']){
@@ -171,7 +186,19 @@ async function api(caminho,opcoes){
 }
 async function carregar(){
   dados=await api('/api/estado');
-  const r=dados.ranking;
+  await renderizar();
+}
+async function renderizar(){
+  const pedal=modo==='pedal';
+  const fonte=pedal&&dados.pedal?dados.pedal:dados;
+  const r=fonte.ranking;
+  $('modo-corrida').classList.toggle('ativo',!pedal);
+  $('modo-pedal').classList.toggle('ativo',pedal);
+  $('tituloRanking').textContent=pedal?'🚴 Ranking do pedal — 15 km por dia':'Ranking completo — rumo aos 1.825 km';
+  $('tituloPace').textContent=pedal?'⚡ Melhores ritmos do pedal da semana':'⚡ Melhores paces da semana';
+  $('cardPremio').classList.toggle('oculto',pedal);
+  $('cardFotoSemana').classList.toggle('oculto',pedal);
+  $('cardPedalInfo').classList.toggle('oculto',!pedal);
   const medalhas=['🥇','🥈','🥉'];
   const ordem=[r[1],r[0],r[2]];
   $('podio').innerHTML=ordem.map((p,i)=>{
@@ -183,16 +210,16 @@ async function carregar(){
   const fmtPace=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' /km';};
   $('ranking').innerHTML=r.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+(p.sequenciaDias>1?' 🔥'+p.sequenciaDias+' dias':'')+'</b>'+
-    '<small>Já correu '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta de 1.825 km<br>'+
-    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+' corrida(s)'+(p.melhorPaceSegKm?' · melhor pace '+fmtPace(p.melhorPaceSegKm):'')+'</small>'+
+    '<small>Já '+(pedal?'pedalou':'correu')+' '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta<br>'+
+    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+(pedal?' pedalada(s)':' corrida(s)')+(p.melhorPaceSegKm?' · melhor '+(pedal?'ritmo':'pace')+' '+fmtPace(p.melhorPaceSegKm):'')+'</small>'+
     '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
     '<div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('');
-  $('paceSemana').innerHTML=(dados.paceSemana&&dados.paceSemana.length)?dados.paceSemana.map((p,i)=>
-    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor corrida: '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
-    :'<p>Quando a galera correr, aqui aparecem os melhores paces dos últimos 7 dias.</p>';
+  $('paceSemana').innerHTML=(fonte.paceSemana&&fonte.paceSemana.length)?fonte.paceSemana.map((p,i)=>
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor '+(pedal?'pedalada':'corrida')+': '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
+    :'<p>Quando a galera '+(pedal?'pedalar':'correr')+', aqui aparecem os melhores '+(pedal?'ritmos':'paces')+' dos últimos 7 dias.</p>';
   const nomesMes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(dados.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
-  $('equipe').innerHTML='<p>Juntos já corremos <b>'+fmt(dados.equipe.km)+' km</b> de <b>'+fmt(dados.equipe.metaKm)+' km</b> ('+fmt(dados.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+dados.equipe.percentual+'%"></i></div>';
+  $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(fonte.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
+  $('equipe').innerHTML='<p>Juntos já '+(pedal?'pedalamos':'corremos')+' <b>'+fmt(fonte.equipe.km)+' km</b> de <b>'+fmt(fonte.equipe.metaKm)+' km</b> ('+fmt(fonte.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+fonte.equipe.percentual+'%"></i></div>';
   const fmtTempoFoto=s=>!s?'':(s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));
   $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+dados.fotosSemana.map(f=>'<div><img src="'+f.foto+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px"><p style="font-size:13px;margin:4px 0"><b>'+esc(f.autor.split(' ')[0])+'</b> · ❤️ '+f.votos+(f.corrida?'<br>'+fmt(f.corrida.km)+' km'+(f.corrida.tempoSeg?' · '+fmtTempoFoto(f.corrida.tempoSeg):'')+(f.corrida.tempoSeg&&f.corrida.km?' · '+fmtPace(Math.round(f.corrida.tempoSeg/f.corrida.km)):''):'')+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button> <button onclick="compartilharFoto(this)" data-id="'+f.id+'" data-autor="'+esc(f.autor)+'">📲 Stories com logo IBR</button> <button class="perigo" onclick="apagarFoto(\''+f.id+'\')">excluir minha foto</button></div>').join('')+'</div>':'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
   const pr=dados.premio;
@@ -215,23 +242,29 @@ function carregarResumoAnterior(atualizar){
   });
 }
 async function carregarEu(){
-  const eu=await api('/api/eu');
+  const eu=await api('/api/eu'); euDados=eu;
   $('cartaoLogin').classList.toggle('oculto',eu.logado);
   $('meuEspaco').classList.toggle('oculto',!eu.logado);
   if(!eu.logado) return;
   $('ola').textContent='Olá, '+eu.nome+'! 👟'; $('minhaFoto').src=eu.foto||'/icone-ibr-run.png';
-  const meu=dados.ranking.find(p=>p.nome===eu.nome);
-  $('meuResumo').innerHTML=meu?'<p>Você já correu <b>'+fmt(meu.km)+' km</b> e faltam <b>'+fmt(meu.faltamKm)+' km</b> pra meta de 1.825 km ('+fmt(meu.percentual)+'% feito) · <b>'+fmt(meu.pontos)+' pontos</b>.</p><div class="barra"><i style="width:'+meu.percentual+'%"></i></div>':'';
+  const pedal=modo==='pedal';
+  const meu=(pedal&&dados.pedal?dados.pedal.ranking:dados.ranking).find(p=>p.nome===eu.nome);
+  $('meuResumo').innerHTML=meu?'<p>Você já '+(pedal?'pedalou':'correu')+' <b>'+fmt(meu.km)+' km</b> e faltam <b>'+fmt(meu.faltamKm)+' km</b> pra meta '+(pedal?'do pedal ':'')+'de 1.825 km ('+fmt(meu.percentual)+'% feito) · <b>'+fmt(meu.pontos)+' pontos</b>.</p><div class="barra"><i style="width:'+meu.percentual+'%"></i></div>':'';
   $('btnStrava').classList.toggle('oculto',eu.stravaConectado);
   $('btnSync').classList.toggle('oculto',!eu.stravaConectado);
   $('btnDesconectar').classList.toggle('oculto',!eu.stravaConectado);
   if(eu.logado && eu.stravaConectado) carregarResumoAnterior(false);
   if(eu.stravaConectado) $('meuResumo').innerHTML+='<p>Strava conectado ✓'+(eu.ultimaSync?' · última sincronização: '+new Date(eu.ultimaSync).toLocaleString('pt-BR'):'')+'</p>';
   $('dataManual').value=new Date().toISOString().slice(0,10);
-  $('minhasCorridas').innerHTML=eu.corridas.length?eu.corridas.map(c=>
+  $('tituloManual').textContent=pedal?'Pedalei sem Strava — lançar manual':'Corri sem Strava — lançar manual';
+  $('rotuloTempoManual').textContent=pedal?'Tempo do pedal (minutos)':'Tempo da corrida (minutos)';
+  $('btnManual').textContent=pedal?'Lançar pedal':'Lançar corrida';
+  $('tituloMinhas').textContent=pedal?'Meus pedais recentes':'Minhas corridas recentes';
+  const minhasAtividades=pedal?(eu.pedais||[]):eu.corridas;
+  $('minhasCorridas').innerHTML=minhasAtividades.length?minhasAtividades.map(c=>
     '<div class="corrida"><span>'+esc(c.data.split('-').reverse().join('/'))+' · '+esc(c.titulo)+' ('+(c.fonte==='strava'?'Strava':'manual')+')</span><b>'+fmt(c.km)+' km</b>'+
     (c.fonte==='manual'?'<button class="perigo" onclick="apagarCorrida(\''+c.id+'\')">apagar</button>':'')+'</div>').join('')
-    :'<p>Nenhuma corrida ainda. Conecta o Strava ou lança manual aqui em cima.</p>';
+    :'<p>Nenhuma '+(pedal?'pedalada':'corrida')+' ainda. Conecta o Strava ou lança manual aqui em cima.</p>';
 }
 
 async function desenharDadosNaFoto(c, corrida){
@@ -447,9 +480,9 @@ async function enviarFoto(input){
     zoomFotoPerfil(fotoPerfilZoom*100*(e.deltaY<0?1.08:0.92)); },{passive:false});
 })();
 async function sair(){ await api('/api/sair',{method:'POST'}); await carregar(); }
-async function sincronizar(){ try{ const r=await api('/api/sincronizar',{method:'POST'}); recado('Sincronizado! '+r.novas+' corrida(s) nova(s).'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
-async function desconectar(){ if(!confirm('Desconectar seu Strava? Suas corridas já somadas continuam no ranking.'))return; await api('/api/desconectar-strava',{method:'POST'}); await carregar(); }
-async function lancarManual(){ try{ await api('/api/corrida-manual',{method:'POST',body:JSON.stringify({km:$('kmManual').value,tempoSeg:Math.round((parseFloat(String($('tempoManual').value).replace(',','.'))||0)*60),data:$('dataManual').value})}); $('kmManual').value=''; $('tempoManual').value=''; recado('Corrida lançada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function sincronizar(){ try{ const r=await api('/api/sincronizar',{method:'POST'}); recado('Sincronizado! '+r.novas+' atividade(s) nova(s) — corrida e pedal já separados.'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function desconectar(){ if(!confirm('Desconectar seu Strava? Suas corridas e pedais já somados continuam nos rankings.'))return; await api('/api/desconectar-strava',{method:'POST'}); await carregar(); }
+async function lancarManual(){ try{ await api('/api/corrida-manual',{method:'POST',body:JSON.stringify({modalidade:modo,km:$('kmManual').value,tempoSeg:Math.round((parseFloat(String($('tempoManual').value).replace(',','.'))||0)*60),data:$('dataManual').value})}); $('kmManual').value=''; $('tempoManual').value=''; recado(modo==='pedal'?'Pedal lançado!':'Corrida lançada!'); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function apagarCorrida(id){ await api('/api/corrida/'+id,{method:'DELETE'}); await carregar(); }
 async function estadoOrganizador(){
   const o=await api('/api/organizador/estado');
@@ -460,7 +493,7 @@ async function estadoOrganizador(){
     $('clientId').value=o.clientId; $('clientId2').value=o.clientId2||''; $('anoDesafio').value=o.ano;
     $('orgStatus').textContent='App 1: '+(o.segredoSalvo?'salvo ✓ ('+(o.conectadosApp1||0)+' conectados)':'falta o Client Secret')+' · App 2: '+(o.segredo2Salvo?'salvo ✓ ('+(o.conectadosApp2||0)+' conectados) — novos participantes entram por ele.':'falta o Client Secret do app 2.');
     $('orgParticipantes').innerHTML=o.participantes.length?o.participantes.map(p=>
-      '<div class="corrida"><span>'+esc(p.nome)+' · '+fmt(p.km)+' km'+(p.stravaConectado?' · Strava ✓ app '+(p.stravaApp||1):'')+'</span>'+
+      '<div class="corrida"><span>'+esc(p.nome)+' · corrida '+fmt(p.km)+' km · pedal '+fmt(p.kmPedal||0)+' km'+(p.stravaConectado?' · Strava ✓ app '+(p.stravaApp||1):'')+'</span>'+
       
       (p.stravaConectado?'<button data-desconectar="'+p.id+'" data-nome="'+esc(p.nome)+'">desconectar Strava</button>':'')+
       '<button class="perigo" data-remover="'+p.id+'" data-nome="'+esc(p.nome)+'">remover</button></div>').join(''):'<p>Nenhum participante ainda.</p>';
@@ -470,7 +503,7 @@ async function estadoOrganizador(){
 async function entrarOrganizador(){ try{ await api('/api/organizador/entrar',{method:'POST',body:JSON.stringify({senha:$('orgSenha').value})}); await estadoOrganizador(); }catch(e){ recado(e.message,'erro'); } }
 async function salvarConfig(){ try{ await api('/api/organizador/config',{method:'POST',body:JSON.stringify({clientId:$('clientId').value,clientSecret:$('clientSecret').value,clientId2:$('clientId2').value,clientSecret2:$('clientSecret2').value,ano:$('anoDesafio').value})}); $('clientSecret').value=''; $('clientSecret2').value=''; recado('Salvo! Conexão com o Strava pronta.'); await estadoOrganizador(); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function syncTodos(){ try{ const r=await api('/api/cron/sincronizar-todos'); recado('Sincronizados: '+r.sincronizados+' · falhas: '+r.falhas); await carregar(); }catch(e){ recado(e.message,'erro'); } }
-async function removerParticipante(id,nome){ if(!confirm('Remover '+nome+' e as corridas dele?'))return; await api('/api/organizador/remover/'+id,{method:'POST'}); await estadoOrganizador(); await carregar(); }
+async function removerParticipante(id,nome){ if(!confirm('Remover '+nome+' e as corridas e pedais dele?'))return; await api('/api/organizador/remover/'+id,{method:'POST'}); await estadoOrganizador(); await carregar(); }
 const params=new URLSearchParams(location.search);
 if(params.get('strava')==='conectado'){ recado('Strava conectado e corridas sincronizadas! 🎉'); aba('entrar'); }
 const erros={'entra-primeiro':'Entra ou cadastra-se primeiro, depois conecta o Strava.','strava-nao-configurado':'O organizador ainda não colou o Client Secret na aba Regras.','strava-cancelado':'Conexão com o Strava cancelada.','strava-falhou':'Não deu pra conectar com o Strava. Confere se o organizador salvou o Client Secret e se o domínio do site está no aplicativo do Strava.'};
