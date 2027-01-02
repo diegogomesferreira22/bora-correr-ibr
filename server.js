@@ -401,7 +401,7 @@ async function desconectarStrava(st, p) {
 }
 
 const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun', 'Walk', 'Hike'];
-const TIPOS_PEDAL = ['Ride', 'VirtualRide', 'EBikeRide'];
+const TIPOS_PEDAL = ['Ride','VirtualRide','EBikeRide','MountainBikeRide','GravelRide','EMountainBikeRide'];
 async function sincronizar(st, p) {
   const token = await tokenValido(st, p);
   if (!token) return { novas: 0 };
