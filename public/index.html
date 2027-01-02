@@ -52,6 +52,16 @@
   .editorFoto canvas:active{cursor:grabbing}
   .editorFoto input[type=range]{padding:0;border:0;accent-color:#c6d92e}
   .editorFoto .linhaBotoes{display:flex;gap:8px}.editorFoto .linhaBotoes button{flex:1}
+  nav button{font-size:15px}
+  select{width:100%;padding:13px;border:2px solid #1c4a34;color:#fff;border-radius:12px;font-size:16px;margin:6px 0 12px;background:#071a12}
+  .capitulos{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin:10px 0}
+  .capitulos button{margin:0;padding:12px 4px;background:#123626;color:#d7e8dd;border:2px solid #1c4a34;font-size:15px}
+  .capitulos button.lido{background:#1e6b3c;color:#fff;border-color:#1e6b3c}
+  .capitulos button.atual{background:#c6d92e;color:#04150f;border-color:#c6d92e}
+  .capitulos button.proximo{border-color:#c6d92e;color:#c6d92e}
+  .textoBiblia{max-height:55vh;overflow-y:auto;background:#071a12;border:1px solid #1c4a34;border-radius:14px;padding:16px;font-size:17px;line-height:1.65}
+  .textoBiblia p{margin:0 0 10px}.textoBiblia sup{color:#c6d92e;font-weight:800;margin-right:4px}
+  button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -65,11 +75,12 @@
 <nav>
   <button id="nav-ranking" class="ativo" onclick="aba('ranking')">🏆<br>Ranking</button>
   <button id="nav-entrar" onclick="aba('entrar')">👟<br>Entrar</button>
+  <button id="nav-biblia" onclick="aba('biblia')">📖<br>Bíblia</button>
   <button id="nav-regras" onclick="aba('regras')">📋<br>Regras</button>
 </nav>
 <main>
   <div id="recado"></div>
-  <div class="modalidades" role="tablist" aria-label="Escolhe a área">
+  <div class="modalidades" id="modalidades" role="tablist" aria-label="Escolhe a área">
     <button id="modo-corrida" onclick="trocarModo('corrida')">🏃 Corrida</button>
     <button id="modo-pedal" onclick="trocarModo('pedal')">🚴 Pedal</button>
   </div>
@@ -125,6 +136,23 @@
       <button class="perigo" onclick="sair()">Sair</button>
     </div>
   </section>
+  <section id="aba-biblia" class="oculto">
+    <div class="card"><h2>📖 Bíblia — leitura do ano</h2>
+      <p>Leia a Bíblia <b>em ordem, de Gênesis a Apocalipse</b>, aqui no site. Cada capítulo lido vale <b>1 ponto</b> — pode ler <b>vários capítulos no mesmo dia</b>.</p>
+      <p>Os pontos da Bíblia somam no ranking da <b>corrida</b> e também no ranking do <b>pedal</b>: 1 km = 1 ponto e 1 capítulo = 1 ponto.</p>
+      <div id="bibliaMeuProgresso"><p>Carregando…</p></div>
+    </div>
+    <div class="card"><h2>📖 Ler agora</h2>
+      <label>Livro</label><select id="bibliaLivro" onchange="bibliaTrocarLivro()"></select>
+      <label>Capítulo</label><div class="capitulos" id="bibliaCapitulos"></div>
+      <h3 id="bibliaTituloCapitulo"></h3>
+      <div class="textoBiblia" id="bibliaTexto" onscroll="bibliaRolou()"><p>Escolhe um capítulo pra ler.</p></div>
+      <button class="primario" id="btnMarcarLeitura" onclick="marcarLeitura()" disabled>Li este capítulo ✓ +1 ponto</button>
+      <p><small id="bibliaAvisoBotao"></small></p>
+      <p><small>Texto: Almeida Revista e Corrigida, edição de 1911 (domínio público). A grafia é a da época.</small></p>
+    </div>
+    <div class="card"><h2>🏆 Ranking da Bíblia</h2><div id="rankingBiblia"></div></div>
+  </section>
   <section id="aba-regras" class="oculto">
     <div class="card"><h2>📋 Regras</h2>
       <p><b>Meta do ano travada: 1.825 km pra todos</b> (5 km por dia). Conforme você corre, o que falta pra meta diminui no ranking.</p>
@@ -132,6 +160,7 @@
       <p><b>Strava:</b> cada um conecta a própria conta, pode ser a grátis. Ninguém passa senha pra ninguém: a autorização é na tela do próprio Strava.</p>
       <p><b>Prêmio (só corrida):</b> R$ 200,00 por participante. No fim do ano: 1º lugar 50%, 2º 30%, 3º 20% do total. Acerto entre a galera, fora do site.</p>
       <p><b>🚴 Pedal:</b> área separada, com ranking e meta próprios (15 km por dia · 5.475 km no ano). Contam pedaladas do Strava (bike, virtual e e-bike) ou lançadas manualmente na área Pedal. Pedal não soma na corrida, e no pedal não tem R$ 200, prêmio nem aposta.</p>
+      <p><b>📖 Bíblia:</b> leitura em ordem, de Gênesis a Apocalipse, na aba Bíblia. Cada capítulo lido vale <b>1 ponto</b>, pode ler vários no mesmo dia, e os pontos somam no ranking da corrida e no do pedal. Só marca o próximo capítulo da sua ordem: não dá pra pular nem marcar o mesmo duas vezes. Texto Almeida 1911, domínio público.</p>
       <p><b>Ranking:</b> pódio de 1º, 2º e 3º e lista completa com todo mundo, ninguém fica fora. <b>Empate de quilômetros:</b> fica na frente quem tem o melhor pace (menor tempo por km numa corrida de pelo menos 1 km).</p>
     </div>
     <div class="card">
@@ -171,12 +200,14 @@ let euDados=null;
 function trocarModo(m){ modo=m==='pedal'?'pedal':'corrida'; localStorage.setItem('ibr-modo',modo); if(dados) renderizar(); }
 function recado(texto,tipo){ $('recado').innerHTML=texto?'<div class="'+(tipo||'ok')+'">'+esc(texto)+'</div>':''; }
 function aba(nome){
-  for(const n of ['ranking','entrar','regras']){
+  for(const n of ['ranking','entrar','biblia','regras']){
     $('aba-'+n).classList.toggle('oculto',n!==nome);
     $('nav-'+n).classList.toggle('ativo',n===nome);
   }
+  $('modalidades').classList.toggle('oculto',nome==='biblia'||nome==='regras');
   document.querySelector('nav').scrollIntoView({behavior:'smooth'});
   if(nome==='regras') estadoOrganizador();
+  if(nome==='biblia') abrirBiblia();
 }
 async function api(caminho,opcoes){
   const r=await fetch(caminho,Object.assign({headers:{'Content-Type':'application/json'}},opcoes||{}));
@@ -204,24 +235,26 @@ async function renderizar(){
   $('podio').innerHTML=ordem.map((p,i)=>{
     const pos=[2,1,3][i];
     if(!p) return '<div class="lugar"><div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+pos+'º lugar</div><small>aguardando…</small></div>';
-    return '<div class="lugar '+(pos===1?'primeiro':'')+'">'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+esc(p.nome.split(' ').slice(0,2).join(' '))+'</div><div class="km">'+fmt(p.km)+' km</div><small>faltam '+fmt(p.faltamKm)+' km pra meta</small></div>';
+    return '<div class="lugar '+(pos===1?'primeiro':'')+'">'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="medalha">'+medalhas[pos-1]+'</div><div class="nome">'+esc(p.nome.split(' ').slice(0,2).join(' '))+'</div><div class="km">'+fmt(p.pontos)+' pts</div><small>'+fmt(p.km)+' km'+(p.bibliaCapitulos?' · 📖 '+p.bibliaCapitulos+' cap.':'')+'<br>faltam '+fmt(p.faltamKm)+' km pra meta</small></div>';
   }).join('');
   $('vazio').classList.toggle('oculto',r.length>0);
   const fmtPace=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' /km';};
   $('ranking').innerHTML=r.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+(p.stravaConectado?' · Strava ✓':'')+(p.sequenciaDias>1?' 🔥'+p.sequenciaDias+' dias':'')+'</b>'+
     '<small>Já '+(pedal?'pedalou':'correu')+' '+fmt(p.km)+' km · faltam '+fmt(p.faltamKm)+' km · '+fmt(p.percentual)+'% da meta<br>'+
-    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+(pedal?' pedalada(s)':' corrida(s)')+(p.melhorPaceSegKm?' · melhor '+(pedal?'ritmo':'pace')+' '+fmtPace(p.melhorPaceSegKm):'')+'</small>'+
+    'Hoje: '+fmt(p.kmHoje)+' km · últimos 7 dias: '+fmt(p.km7dias)+' km · '+p.corridas+(pedal?' pedalada(s)':' corrida(s)')+(p.melhorPaceSegKm?' · melhor '+(pedal?'ritmo':'pace')+' '+fmtPace(p.melhorPaceSegKm):'')+
+    (p.bibliaCapitulos?'<br>📖 Bíblia: '+p.bibliaCapitulos+' capítulo(s) · +'+fmt(p.pontosBiblia)+' ponto(s)':'')+'</small>'+
     '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
     '<div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('');
   $('paceSemana').innerHTML=(fonte.paceSemana&&fonte.paceSemana.length)?fonte.paceSemana.map((p,i)=>
     '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>Melhor '+(pedal?'pedalada':'corrida')+': '+fmt(p.km)+' km em '+p.data.split('-').reverse().join('/')+'</small></div><div class="pontos">'+fmtPace(p.paceSegKm)+'</div></div>').join('')
     :'<p>Quando a galera '+(pedal?'pedalar':'correr')+', aqui aparecem os melhores '+(pedal?'ritmos':'paces')+' dos últimos 7 dias.</p>';
   const nomesMes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(fonte.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b></div><div class="pontos">'+fmt(p.km)+' km</div></div>').join('');
+  $('desafioMes').innerHTML='<p>Pódio de <b>'+nomesMes[parseInt(dados.mesAtual.slice(5,7),10)-1]+'</b> — todo mês recomeça!</p>'+(fonte.desafioMes||[]).slice(0,3).map((p,i)=>'<div class="linha"><div class="pos">'+['🥇','🥈','🥉'][i]+'</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+'<div class="info"><b>'+esc(p.nome)+'</b><small>'+fmt(p.km)+' km'+(p.bibliaCapitulos?' · 📖 '+p.bibliaCapitulos+' cap. no mês':'')+'</small></div><div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('');
   $('equipe').innerHTML='<p>Juntos já '+(pedal?'pedalamos':'corremos')+' <b>'+fmt(fonte.equipe.km)+' km</b> de <b>'+fmt(fonte.equipe.metaKm)+' km</b> ('+fmt(fonte.equipe.percentual)+'%)</p><div class="barra"><i style="width:'+fonte.equipe.percentual+'%"></i></div>';
   const fmtTempoFoto=s=>!s?'':(s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));
   $('fotosSemana').innerHTML=(dados.fotosSemana&&dados.fotosSemana.length)?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+dados.fotosSemana.map(f=>'<div><img src="'+f.foto+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px"><p style="font-size:13px;margin:4px 0"><b>'+esc(f.autor.split(' ')[0])+'</b> · ❤️ '+f.votos+(f.corrida?'<br>'+fmt(f.corrida.km)+' km'+(f.corrida.tempoSeg?' · '+fmtTempoFoto(f.corrida.tempoSeg):'')+(f.corrida.tempoSeg&&f.corrida.km?' · '+fmtPace(Math.round(f.corrida.tempoSeg/f.corrida.km)):''):'')+'</p><button onclick="votarFoto(\''+f.id+'\')">Votar nessa</button> <button onclick="compartilharFoto(this)" data-id="'+f.id+'" data-autor="'+esc(f.autor)+'">📲 Stories com logo IBR</button> <button class="perigo" onclick="apagarFoto(\''+f.id+'\')">excluir minha foto</button></div>').join('')+'</div>':'<p>Ninguém mandou foto ainda essa semana. Entra no seu espaço e manda a sua!</p>';
+  renderizarBiblia();
   const pr=dados.premio;
   $('premio').innerHTML=r.length
     ? 'Com <b>'+r.length+' participante(s)</b>, o total é <b>'+dinheiro(pr.total)+'</b>: 1º leva '+dinheiro(pr.primeiro)+', 2º leva '+dinheiro(pr.segundo)+' e 3º leva '+dinheiro(pr.terceiro)+'.'
@@ -243,13 +276,14 @@ function carregarResumoAnterior(atualizar){
 }
 async function carregarEu(){
   const eu=await api('/api/eu'); euDados=eu;
+  if(dados) renderizarBiblia();
   $('cartaoLogin').classList.toggle('oculto',eu.logado);
   $('meuEspaco').classList.toggle('oculto',!eu.logado);
   if(!eu.logado) return;
   $('ola').textContent='Olá, '+eu.nome+'! 👟'; $('minhaFoto').src=eu.foto||'/icone-ibr-run.png';
   const pedal=modo==='pedal';
   const meu=(pedal&&dados.pedal?dados.pedal.ranking:dados.ranking).find(p=>p.nome===eu.nome);
-  $('meuResumo').innerHTML=meu?'<p>Você já '+(pedal?'pedalou':'correu')+' <b>'+fmt(meu.km)+' km</b> e faltam <b>'+fmt(meu.faltamKm)+' km</b> pra meta '+(pedal?'do pedal ':'')+'de 1.825 km ('+fmt(meu.percentual)+'% feito) · <b>'+fmt(meu.pontos)+' pontos</b>.</p><div class="barra"><i style="width:'+meu.percentual+'%"></i></div>':'';
+  $('meuResumo').innerHTML=meu?'<p>Você já '+(pedal?'pedalou':'correu')+' <b>'+fmt(meu.km)+' km</b> e faltam <b>'+fmt(meu.faltamKm)+' km</b> pra meta '+(pedal?'do pedal de 5.475 km':'de 1.825 km')+' ('+fmt(meu.percentual)+'% feito) · <b>'+fmt(meu.pontos)+' pontos</b>'+(meu.bibliaCapitulos?' ('+fmt(meu.pontosKm)+' dos km + '+fmt(meu.pontosBiblia)+' da 📖 Bíblia)':'')+'.</p><div class="barra"><i style="width:'+meu.percentual+'%"></i></div>':'';
   $('btnStrava').classList.toggle('oculto',eu.stravaConectado);
   $('btnSync').classList.toggle('oculto',!eu.stravaConectado);
   $('btnDesconectar').classList.toggle('oculto',!eu.stravaConectado);
@@ -493,7 +527,7 @@ async function estadoOrganizador(){
     $('clientId').value=o.clientId; $('clientId2').value=o.clientId2||''; $('anoDesafio').value=o.ano;
     $('orgStatus').textContent='App 1: '+(o.segredoSalvo?'salvo ✓ ('+(o.conectadosApp1||0)+' conectados)':'falta o Client Secret')+' · App 2: '+(o.segredo2Salvo?'salvo ✓ ('+(o.conectadosApp2||0)+' conectados) — novos participantes entram por ele.':'falta o Client Secret do app 2.');
     $('orgParticipantes').innerHTML=o.participantes.length?o.participantes.map(p=>
-      '<div class="corrida"><span>'+esc(p.nome)+' · corrida '+fmt(p.km)+' km · pedal '+fmt(p.kmPedal||0)+' km'+(p.stravaConectado?' · Strava ✓ app '+(p.stravaApp||1):'')+'</span>'+
+      '<div class="corrida"><span>'+esc(p.nome)+' · corrida '+fmt(p.km)+' km · pedal '+fmt(p.kmPedal||0)+' km · 📖 '+(p.bibliaCapitulos||0)+' cap.'+(p.stravaConectado?' · Strava ✓ app '+(p.stravaApp||1):'')+'</span>'+
       
       (p.stravaConectado?'<button data-desconectar="'+p.id+'" data-nome="'+esc(p.nome)+'">desconectar Strava</button>':'')+
       '<button class="perigo" data-remover="'+p.id+'" data-nome="'+esc(p.nome)+'">remover</button></div>').join(''):'<p>Nenhum participante ainda.</p>';
@@ -504,6 +538,96 @@ async function entrarOrganizador(){ try{ await api('/api/organizador/entrar',{me
 async function salvarConfig(){ try{ await api('/api/organizador/config',{method:'POST',body:JSON.stringify({clientId:$('clientId').value,clientSecret:$('clientSecret').value,clientId2:$('clientId2').value,clientSecret2:$('clientSecret2').value,ano:$('anoDesafio').value})}); $('clientSecret').value=''; $('clientSecret2').value=''; recado('Salvo! Conexão com o Strava pronta.'); await estadoOrganizador(); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function syncTodos(){ try{ const r=await api('/api/cron/sincronizar-todos'); recado('Sincronizados: '+r.sincronizados+' · falhas: '+r.falhas); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function removerParticipante(id,nome){ if(!confirm('Remover '+nome+' e as corridas e pedais dele?'))return; await api('/api/organizador/remover/'+id,{method:'POST'}); await estadoOrganizador(); await carregar(); }
+// ---------- Bíblia ----------
+let bibliaTexto=null;           // texto completo, carregado só ao abrir a aba
+let bibliaLivroAtual=0, bibliaCapituloAtual=1, bibliaChegouNoFim=false;
+function bibliaMeu(){ return euDados&&euDados.logado?euDados.biblia:null; }
+function renderizarBiblia(){
+  const rb=(dados&&dados.biblia&&dados.biblia.ranking)||[];
+  $('rankingBiblia').innerHTML=rb.length?rb.map((p,i)=>
+    '<div class="linha"><div class="pos">'+(i+1)+'º</div>'+(p.foto?'<img class="foto" src="'+p.foto+'">':'')+
+    '<div class="info"><b>'+esc(p.nome)+'</b><small>'+p.capitulosLidos+' de '+p.totalCapitulos+' capítulos · '+fmt(p.percentual)+'% da Bíblia'+
+    (p.ultimaLeitura?' · último: '+esc(p.ultimaLeitura.nome)+' '+p.ultimaLeitura.capitulo:' · ainda não começou')+
+    (p.lidosHoje?' · leu '+p.lidosHoje+' hoje':'')+'</small>'+
+    '<div class="barra"><i style="width:'+p.percentual+'%"></i></div></div>'+
+    '<div class="pontos">'+fmt(p.pontos)+'<small>pontos</small></div></div>').join('')
+    :'<p>Ninguém entrou ainda.</p>';
+  const meu=bibliaMeu();
+  $('bibliaMeuProgresso').innerHTML=!euDados||!euDados.logado
+    ?'<p>Entra na aba <b>Entrar</b> pra marcar suas leituras e ganhar os pontos.</p>'
+    :'<p>Você já leu <b>'+meu.capitulosLidos+' capítulo(s)</b> · <b>'+fmt(meu.pontos)+' ponto(s)</b> da Bíblia ('+fmt(meu.percentual)+'% de '+meu.totalCapitulos+' capítulos)'+
+     (meu.lidosHoje?' · leu '+meu.lidosHoje+' hoje':'')+'.</p>'+
+     (meu.proximo?'<p>Seu próximo capítulo: <b>'+esc(meu.proximo.nome)+' '+meu.proximo.capitulo+'</b></p>':'<p><b>Você leu a Bíblia toda! 🎉</b></p>')+
+     '<div class="barra"><i style="width:'+meu.percentual+'%"></i></div>';
+  atualizarBotaoLeitura();
+}
+async function abrirBiblia(){
+  renderizarBiblia();
+  if(bibliaTexto) return;
+  $('bibliaTexto').innerHTML='<p>Carregando a Bíblia…</p>';
+  try{
+    const r=await fetch('/biblia.json');
+    if(!r.ok) throw new Error('biblia');
+    bibliaTexto=await r.json();
+  }catch(e){ $('bibliaTexto').innerHTML='<p>Não consegui carregar o texto agora. Confere a internet e tenta de novo.</p>'; return; }
+  $('bibliaLivro').innerHTML=bibliaTexto.livros.map((l,i)=>'<option value="'+i+'">'+esc(l.nome)+' ('+l.capitulos.length+' cap.)</option>').join('');
+  const meu=bibliaMeu();
+  if(meu&&meu.proximo){ bibliaLivroAtual=meu.proximo.livro; bibliaCapituloAtual=meu.proximo.capitulo; }
+  $('bibliaLivro').value=bibliaLivroAtual;
+  mostrarCapitulo();
+}
+function bibliaTrocarLivro(){ bibliaLivroAtual=parseInt($('bibliaLivro').value,10)||0; bibliaCapituloAtual=1; mostrarCapitulo(); }
+function capituloJaLido(livro,capitulo){
+  const meu=bibliaMeu(); if(!meu||!bibliaTexto) return false;
+  let antes=0; for(let i=0;i<livro;i++) antes+=bibliaTexto.livros[i].capitulos.length;
+  return meu.capitulosLidos>antes+capitulo-1;
+}
+function mostrarCapitulo(){
+  if(!bibliaTexto) return;
+  const livro=bibliaTexto.livros[bibliaLivroAtual];
+  $('bibliaLivro').value=bibliaLivroAtual;
+  $('bibliaCapitulos').innerHTML=livro.capitulos.map((c,i)=>{
+    const n=i+1, meu=bibliaMeu();
+    const ehProximo=meu&&meu.proximo&&meu.proximo.livro===bibliaLivroAtual&&meu.proximo.capitulo===n;
+    return '<button class="'+(n===bibliaCapituloAtual?'atual':capituloJaLido(bibliaLivroAtual,n)?'lido':ehProximo?'proximo':'')+'" onclick="bibliaCapituloAtual='+n+';mostrarCapitulo()">'+n+(capituloJaLido(bibliaLivroAtual,n)?' ✓':'')+'</button>';
+  }).join('');
+  const versiculos=livro.capitulos[bibliaCapituloAtual-1]||[];
+  $('bibliaTituloCapitulo').textContent=livro.nome+' '+bibliaCapituloAtual;
+  $('bibliaTexto').innerHTML=versiculos.map((v,i)=>v?'<p><sup>'+(i+1)+'</sup>'+esc(v)+'</p>':'').join('')||'<p>Capítulo sem texto.</p>';
+  $('bibliaTexto').scrollTop=0;
+  bibliaChegouNoFim=false;
+  bibliaRolou();
+}
+function bibliaRolou(){
+  const el=$('bibliaTexto');
+  if(el.scrollTop+el.clientHeight>=el.scrollHeight-40) bibliaChegouNoFim=true;
+  atualizarBotaoLeitura();
+}
+function atualizarBotaoLeitura(){
+  const btn=$('btnMarcarLeitura'); if(!btn) return;
+  const meu=bibliaMeu();
+  let aviso='', pode=false;
+  if(!euDados||!euDados.logado) aviso='Entra na aba Entrar pra marcar a leitura e ganhar o ponto.';
+  else if(!meu.proximo) aviso='Você já leu a Bíblia toda! 🎉';
+  else if(capituloJaLido(bibliaLivroAtual,bibliaCapituloAtual)) aviso='Você já marcou este capítulo ✓';
+  else if(meu.proximo.livro!==bibliaLivroAtual||meu.proximo.capitulo!==bibliaCapituloAtual)
+    aviso='Pra ganhar o ponto, lê seu próximo capítulo: '+meu.proximo.nome+' '+meu.proximo.capitulo+'.';
+  else if(!bibliaChegouNoFim) aviso='Rola o texto até o fim pra liberar o botão.';
+  else pode=true;
+  btn.disabled=!pode;
+  btn.textContent='Li este capítulo ✓ +1 ponto';
+  $('bibliaAvisoBotao').textContent=aviso;
+}
+async function marcarLeitura(){
+  try{
+    const r=await api('/api/biblia/ler',{method:'POST',body:JSON.stringify({livro:bibliaLivroAtual,capitulo:bibliaCapituloAtual})});
+    recado('Capítulo marcado! +1 ponto na corrida e no pedal 📖');
+    await carregar();
+    const meu=bibliaMeu();
+    if(meu&&meu.proximo){ bibliaLivroAtual=meu.proximo.livro; bibliaCapituloAtual=meu.proximo.capitulo; }
+    mostrarCapitulo();
+  }catch(e){ recado(e.message,'erro'); }
+}
 const params=new URLSearchParams(location.search);
 if(params.get('strava')==='conectado'){ recado('Strava conectado e corridas sincronizadas! 🎉'); aba('entrar'); }
 const erros={'entra-primeiro':'Entra ou cadastra-se primeiro, depois conecta o Strava.','strava-nao-configurado':'O organizador ainda não colou o Client Secret na aba Regras.','strava-cancelado':'Conexão com o Strava cancelada.','strava-falhou':'Não deu pra conectar com o Strava. Confere se o organizador salvou o Client Secret e se o domínio do site está no aplicativo do Strava.'};
