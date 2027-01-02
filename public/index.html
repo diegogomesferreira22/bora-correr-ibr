@@ -458,8 +458,10 @@ async function estadoOrganizador(){
     $('orgStatus').textContent=o.segredoSalvo?'Conexão com o Strava salva ✓ Todo mundo já pode conectar o Strava dele.':'Falta só colar o Client Secret aqui embaixo e salvar.';
     $('orgParticipantes').innerHTML=o.participantes.length?o.participantes.map(p=>
       '<div class="corrida"><span>'+esc(p.nome)+' · '+fmt(p.km)+' km'+(p.stravaConectado?' · Strava ✓':'')+'</span>'+
+      
+      (p.stravaConectado?'<button data-desconectar="'+p.id+'" data-nome="'+esc(p.nome)+'">desconectar Strava</button>':'')+
       '<button class="perigo" data-remover="'+p.id+'" data-nome="'+esc(p.nome)+'">remover</button></div>').join(''):'<p>Nenhum participante ainda.</p>';
-    document.querySelectorAll('[data-remover]').forEach(b=>b.onclick=()=>removerParticipante(b.dataset.remover,b.dataset.nome));
+    document.querySelectorAll('[data-desconectar]').forEach(b=>b.onclick=async()=>{if(!confirm('Desconectar Strava de '+b.dataset.nome+'? Cadastro fica.'))return;await api('/api/organizador/desconectar-strava/'+b.dataset.desconectar,{method:'POST'});await estadoOrganizador();await carregar()});document.querySelectorAll('[data-remover]').forEach(b=>b.onclick=()=>removerParticipante(b.dataset.remover,b.dataset.nome));
   }
 }
 async function entrarOrganizador(){ try{ await api('/api/organizador/entrar',{method:'POST',body:JSON.stringify({senha:$('orgSenha').value})}); await estadoOrganizador(); }catch(e){ recado(e.message,'erro'); } }
