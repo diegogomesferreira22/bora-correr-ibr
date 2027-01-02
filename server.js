@@ -348,7 +348,7 @@ async function tokenValido(st, p) {
   return p.strava.accessToken;
 }
 
-const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun'];
+const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun', 'Walk', 'Hike'];
 async function sincronizar(st, p) {
   const token = await tokenValido(st, p);
   if (!token) return { novas: 0 };
