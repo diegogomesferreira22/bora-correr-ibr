@@ -513,6 +513,7 @@ app.post('/api/organizador/remover/:id', async (req, res) => {
   st.corridas = st.corridas.filter((c) => c.participanteId !== req.params.id);
   await salvar(); res.json({ ok: true });
 });
+app.post('/api/organizador/desconectar-strava/:id', async (req,res)=>{if(!ehAdmin(req))return res.status(401).json({erro:'Entra como organizador primeiro.'});const st=await carregar();const p=st.participantes.find(x=>x.id===req.params.id);if(p&&p.strava){try{await fetch('https://www.strava.com/oauth/deauthorize',{method:'POST',headers:{Authorization:'Bearer '+p.strava.accessToken}})}catch(e){}p.strava=null;p.resumoAnterior=null;await salvar()}res.json({ok:true})});
 app.get('/api/organizador/exportar.csv', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
   const st = await carregar();
