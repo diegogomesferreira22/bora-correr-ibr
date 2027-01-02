@@ -30,8 +30,9 @@ const ANO_PADRAO = parseInt(process.env.CHALLENGE_YEAR || '2027', 10);
 // ---------- Bíblia (Bíblia Portuguesa Mundial, português moderno, domínio público) ----------
 // Texto completo em public/biblia.json (carregado só ao abrir a aba Bíblia).
 // Leitura em ordem, de Gênesis a Apocalipse: cada capítulo lido vale
-// 1 ponto, pode ler vários capítulos no mesmo dia, e os pontos somam
-// no ranking da corrida E no ranking do pedal.
+// 1 ponto, pode ler vários capítulos no mesmo dia. A Bíblia é uma área
+// separada, igual corrida e pedal: os pontos dela NÃO somam no ranking
+// da corrida nem no do pedal — valem só no Ranking da Bíblia.
 const PONTOS_POR_CAPITULO = 1;
 const BIBLIA_LIVROS = [
   ['Gênesis',50],['Êxodo',40],['Levítico',27],['Números',36],['Deuteronômio',34],
@@ -182,10 +183,12 @@ function rankingDe(st, modalidade = 'corrida') {
     const km = arred(corridas.reduce((s, c) => s + c.km, 0));
     const hoje = new Date().toISOString().slice(0, 10);
     const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    // Bíblia separada: aqui pontos são só os km desta modalidade.
+    // Capítulos/pontos da Bíblia vão à parte (organizador/CSV), sem somar.
     const bibliaCapitulos = leiturasDe(st, p.id).length;
     const pontosBiblia = bibliaCapitulos * PONTOS_POR_CAPITULO;
     return {
-      id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: arred(km + pontosBiblia),
+      id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: km,
       pontosKm: km, bibliaCapitulos, pontosBiblia,
       faltamKm: arred(Math.max(0, metaKm - km)),
       percentual: Math.min(100, arred((km / metaKm) * 100)),
@@ -220,9 +223,8 @@ function desafioMesDe(st, modalidade = 'corrida') {
   return st.participantes.map((p) => {
     const corridas = atividadesDe(st, p.id, modalidade).filter((c) => c.data.slice(0, 7) === mes);
     const km = arred(corridas.reduce((s, c) => s + c.km, 0));
-    const bibliaCapitulos = leiturasDe(st, p.id).filter((l) => l.data.slice(0, 7) === mes).length;
-    return { nome: p.nome, foto: p.foto || '', km, bibliaCapitulos,
-      pontos: arred(km + bibliaCapitulos * PONTOS_POR_CAPITULO),
+    return { nome: p.nome, foto: p.foto || '', km,
+      pontos: km,
       melhorPaceSegKm: melhorPaceSegKm(corridas) };
   }).sort((a, b) => b.pontos - a.pontos || b.km - a.km || desempatePace(a, b));
 }
@@ -676,8 +678,8 @@ app.post('/api/organizador/desconectar-strava/:id', async (req, res) => {
 app.get('/api/organizador/exportar.csv', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
   const st = await carregar();
-  const linhas = ['posicao;nome;km_corrida;pontos_total;pontos_biblia;capitulos_biblia;faltam_km;corridas;km_pedal'];
-  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.pontosBiblia};${r.bibliaCapitulos};${r.faltamKm};${r.corridas};${r.kmPedal}`));
+  const linhas = ['posicao;nome;km_corrida;pontos_corrida;km_pedal;pontos_pedal;capitulos_biblia;pontos_biblia;faltam_km;corridas'];
+  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.kmPedal};${r.kmPedal};${r.bibliaCapitulos};${r.pontosBiblia};${r.faltamKm};${r.corridas}`));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="bora-correr-ibr.csv"');
   res.send('\ufeff' + linhas.join('\n'));
