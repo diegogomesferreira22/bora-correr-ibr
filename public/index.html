@@ -6,6 +6,13 @@
 <title>Bora Correr IBR — rumo aos 1.825 km</title>
 <meta name="description" content="Desafio de corrida entre amigos da igreja: ranking de quilometragem rumo aos 1.825 km no ano. 1 km = 1 ponto.">
 <link rel="icon" href="/icone-ibr-run.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#04150f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bora Correr">
+<link rel="apple-touch-icon" href="/icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,900;1,800;1,900&display=swap" rel="stylesheet">
 <style>
   :root{--verde:#04150f;--verde2:#0a4634;--lima:#c6d92e;--laranja:#fc4c02;--fundo:#071a12;--texto:#eef7ee;--cinza:#9db8a6}
@@ -80,6 +87,12 @@
 </nav>
 <main>
   <div id="recado"></div>
+  <div class="card oculto" id="cardInstalar" style="text-align:center">
+    <h2>📲 Baixa o app grátis</h2>
+    <p>Coloca o <b>Bora Correr IBR</b> na tela inicial do celular, igual um aplicativo — sem loja e sem pagar nada.</p>
+    <button class="primario" id="btnInstalar" onclick="instalarApp()">📲 Baixar o app</button>
+    <p id="dicaInstalar"><small>Android: toca em <b>Baixar o app</b>. iPhone: toca em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</small></p>
+  </div>
   <div class="modalidades" id="modalidades" role="tablist" aria-label="Escolhe a área">
     <button id="modo-corrida" onclick="trocarModo('corrida')">🏃 Corrida</button>
     <button id="modo-pedal" onclick="trocarModo('pedal')">🚴 Pedal</button>
@@ -633,6 +646,18 @@ if(params.get('strava')==='conectado'){ recado('Strava conectado e corridas sinc
 const erros={'entra-primeiro':'Entra ou cadastra-se primeiro, depois conecta o Strava.','strava-nao-configurado':'O organizador ainda não colou o Client Secret na aba Regras.','strava-cancelado':'Conexão com o Strava cancelada.','strava-falhou':'Não deu pra conectar com o Strava. Confere se o organizador salvou o Client Secret e se o domínio do site está no aplicativo do Strava.'};
 if(params.get('erro')) recado(erros[params.get('erro')]||'Deu erro.','erro');
 carregar().catch(e=>recado(e.message,'erro'));
+// ---------- PWA: app instalável (Android e iPhone), grátis ----------
+let conviteInstalar=null;
+const jaInstalado=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+if(!jaInstalado) $('cardInstalar').classList.remove('oculto');
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); conviteInstalar=e; if(!jaInstalado) $('cardInstalar').classList.remove('oculto'); });
+window.addEventListener('appinstalled',function(){ $('cardInstalar').classList.add('oculto'); recado('App instalado! Abre pelo ícone na tela inicial 📲'); });
+async function instalarApp(){
+  if(conviteInstalar){ conviteInstalar.prompt(); const r=await conviteInstalar.userChoice; if(r.outcome==='accepted') $('cardInstalar').classList.add('oculto'); conviteInstalar=null; return; }
+  const iphone=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  recado(iphone?'No iPhone: toca em Compartilhar (quadradinho com seta) e depois em Adicionar à Tela de Início.':'Toca nos três pontinhos do navegador e escolhe Instalar aplicativo / Adicionar à tela inicial.','aviso');
+}
+if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('/sw.js').catch(function(){}); }); }
 </script>
 </body>
 </html>
