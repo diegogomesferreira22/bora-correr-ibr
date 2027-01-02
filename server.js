@@ -27,6 +27,61 @@ const CLIENT_ID2_PADRAO = '317774';
 const APP_SECRET = process.env.APP_SECRET || 'troque-esta-frase-no-servidor-bora-correr-ibr';
 const ANO_PADRAO = parseInt(process.env.CHALLENGE_YEAR || '2027', 10);
 
+// ---------- Bíblia (Almeida 1911, domínio público) ----------
+// Texto completo em public/biblia.json (carregado só ao abrir a aba Bíblia).
+// Leitura em ordem, de Gênesis a Apocalipse: cada capítulo lido vale
+// 1 ponto, pode ler vários capítulos no mesmo dia, e os pontos somam
+// no ranking da corrida E no ranking do pedal.
+const PONTOS_POR_CAPITULO = 1;
+const BIBLIA_LIVROS = [
+  ['Gênesis',50],['Êxodo',40],['Levítico',27],['Números',36],['Deuteronômio',34],
+  ['Josué',24],['Juízes',21],['Rute',4],['1 Samuel',31],['2 Samuel',24],
+  ['1 Reis',22],['2 Reis',25],['1 Crônicas',29],['2 Crônicas',36],['Esdras',10],
+  ['Neemias',13],['Ester',10],['Jó',42],['Salmos',150],['Provérbios',31],
+  ['Eclesiastes',12],['Cantares',8],['Isaías',66],['Jeremias',52],['Lamentações',5],
+  ['Ezequiel',48],['Daniel',12],['Oseias',14],['Joel',3],['Amós',9],
+  ['Obadias',1],['Jonas',4],['Miqueias',7],['Naum',3],['Habacuque',3],
+  ['Sofonias',3],['Ageu',2],['Zacarias',14],['Malaquias',4],['Mateus',28],
+  ['Marcos',16],['Lucas',24],['João',21],['Atos',28],['Romanos',16],
+  ['1 Coríntios',16],['2 Coríntios',13],['Gálatas',6],['Efésios',6],['Filipenses',4],
+  ['Colossenses',4],['1 Tessalonicenses',5],['2 Tessalonicenses',3],['1 Timóteo',6],['2 Timóteo',4],
+  ['Tito',3],['Filemom',1],['Hebreus',13],['Tiago',5],['1 Pedro',5],
+  ['2 Pedro',3],['1 João',5],['2 João',1],['3 João',1],['Judas',1],['Apocalipse',22],
+];
+const BIBLIA_TOTAL_CAPITULOS = BIBLIA_LIVROS.reduce((t, l) => t + l[1], 0); // 1189
+// n capítulos já lidos (em ordem) -> próximo capítulo {livro, capitulo, nome} ou null se terminou
+function proximoCapitulo(n) {
+  let resto = n;
+  for (let i = 0; i < BIBLIA_LIVROS.length; i++) {
+    if (resto < BIBLIA_LIVROS[i][1]) return { livro: i, capitulo: resto + 1, nome: BIBLIA_LIVROS[i][0] };
+    resto -= BIBLIA_LIVROS[i][1];
+  }
+  return null;
+}
+const leiturasDe = (st, pid) => (st.leiturasBiblia || []).filter((l) => l.participanteId === pid);
+const pontosBibliaDe = (st, pid) => leiturasDe(st, pid).length * PONTOS_POR_CAPITULO;
+// Data de hoje no fuso da galera (o servidor roda em UTC; sem isso a
+// leitura da noite cairia no dia seguinte).
+const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+function resumoBiblia(st, p) {
+  const leituras = leiturasDe(st, p.id);
+  const ultima = leituras[leituras.length - 1] || null;
+  return {
+    capitulosLidos: leituras.length,
+    pontos: leituras.length * PONTOS_POR_CAPITULO,
+    totalCapitulos: BIBLIA_TOTAL_CAPITULOS,
+    percentual: Math.min(100, arred((leituras.length / BIBLIA_TOTAL_CAPITULOS) * 100)),
+    proximo: proximoCapitulo(leituras.length),
+    ultimaLeitura: ultima ? { livro: ultima.livro, capitulo: ultima.capitulo,
+      nome: BIBLIA_LIVROS[ultima.livro][0], data: ultima.data } : null,
+    lidosHoje: leituras.filter((l) => l.data === hojeSP()).length,
+  };
+}
+function rankingBibliaDe(st) {
+  return st.participantes.map((p) => ({ id: p.id, nome: p.nome, foto: p.foto || '', ...resumoBiblia(st, p) }))
+    .sort((a, b) => b.capitulosLidos - a.capitulosLidos || a.nome.localeCompare(b.nome));
+}
+
 // ---------- Banco: Postgres (DATABASE_URL) ou memória (só teste local) ----------
 let pool = null;
 if (process.env.DATABASE_URL) {
@@ -38,6 +93,7 @@ function estadoInicial() {
   return {
     participantes: [], // {id,nome,pinHash,criadoEm,strava:{app:1|2,athleteId,accessToken,refreshToken,expiresAt}|null,ultimaSync}
     corridas: [],      // atividades {id,participanteId,modalidade:'corrida'|'pedal',fonte,stravaId,km,data,titulo} (antigas sem modalidade = corrida)
+    leiturasBiblia: [], // {id,participanteId,livro,capitulo,data} em ordem, 1 ponto por capítulo
     config: { clientId: CLIENT_ID_PADRAO, clientSecret: '', clientId2: CLIENT_ID2_PADRAO, clientSecret2: '', ano: ANO_PADRAO, adminHash: '' },
   };
 }
@@ -52,6 +108,9 @@ async function carregar() {
     console.warn('[AVISO] Sem DATABASE_URL: dados ficam só na memória e somem ao reiniciar. Configure o Postgres grátis (veja o README).');
   }
   estado.config = Object.assign(estadoInicial().config, estado.config || {});
+  estado.participantes = estado.participantes || [];
+  estado.corridas = estado.corridas || [];
+  estado.leiturasBiblia = estado.leiturasBiblia || [];
   return estado;
 }
 async function salvar() {
@@ -120,8 +179,11 @@ function rankingDe(st, modalidade = 'corrida') {
     const km = arred(corridas.reduce((s, c) => s + c.km, 0));
     const hoje = new Date().toISOString().slice(0, 10);
     const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    const bibliaCapitulos = leiturasDe(st, p.id).length;
+    const pontosBiblia = bibliaCapitulos * PONTOS_POR_CAPITULO;
     return {
-      id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: km,
+      id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: arred(km + pontosBiblia),
+      pontosKm: km, bibliaCapitulos, pontosBiblia,
       faltamKm: arred(Math.max(0, metaKm - km)),
       percentual: Math.min(100, arred((km / metaKm) * 100)),
       corridas: corridas.length, atividades: corridas.length, modalidade,
@@ -135,7 +197,7 @@ function rankingDe(st, modalidade = 'corrida') {
         if (!dias.has(d.toISOString().slice(0, 10))) d = new Date(Date.now() - 864e5);
         while (dias.has(d.toISOString().slice(0, 10))) { n++; d = new Date(d.getTime() - 864e5); } return n; })(),
     };
-  }).sort((a, b) => b.km - a.km || desempatePace(a, b));
+  }).sort((a, b) => b.pontos - a.pontos || b.km - a.km || desempatePace(a, b));
 }
 function paceSemanaDe(st, modalidade = 'corrida') {
   const hoje = new Date().toISOString().slice(0, 10);
@@ -154,10 +216,12 @@ function desafioMesDe(st, modalidade = 'corrida') {
   const mes = new Date().toISOString().slice(0, 7);
   return st.participantes.map((p) => {
     const corridas = atividadesDe(st, p.id, modalidade).filter((c) => c.data.slice(0, 7) === mes);
-    return { nome: p.nome, foto: p.foto || '',
-      km: arred(corridas.reduce((s, c) => s + c.km, 0)),
+    const km = arred(corridas.reduce((s, c) => s + c.km, 0));
+    const bibliaCapitulos = leiturasDe(st, p.id).filter((l) => l.data.slice(0, 7) === mes).length;
+    return { nome: p.nome, foto: p.foto || '', km, bibliaCapitulos,
+      pontos: arred(km + bibliaCapitulos * PONTOS_POR_CAPITULO),
       melhorPaceSegKm: melhorPaceSegKm(corridas) };
-  }).sort((a, b) => b.km - a.km || desempatePace(a, b));
+  }).sort((a, b) => b.pontos - a.pontos || b.km - a.km || desempatePace(a, b));
 }
 function fotosSemanaDe(st) {
   const sem = semanaAtual();
@@ -197,6 +261,9 @@ app.get('/api/estado', async (req, res) => {
       desafioMes: desafioMesDe(st, 'pedal'),
       equipe: { km: arred(rankingPedal.reduce((s2, p) => s2 + p.km, 0)), metaKm: rankingPedal.length * META_PEDAL_KM,
         percentual: rankingPedal.length ? Math.min(100, arred((rankingPedal.reduce((s2, p) => s2 + p.km, 0) / (rankingPedal.length * META_PEDAL_KM)) * 100)) : 0 } },
+    biblia: { totalCapitulos: BIBLIA_TOTAL_CAPITULOS, pontosPorCapitulo: PONTOS_POR_CAPITULO,
+      traducao: 'Almeida Revista e Corrigida, edição de 1911 (domínio público)',
+      ranking: rankingBibliaDe(st) },
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
     stravaPronto: appStravaConfigurado(st, 1) || appStravaConfigurado(st, 2),
     bancoPermanente: !!pool,
@@ -235,7 +302,8 @@ app.get('/api/eu', async (req, res) => {
   if (!p) return res.json({ logado: false });
   const ordenar = (lista) => lista.sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data))).slice(0, 30);
   res.json({ logado: true, nome: p.nome, foto: p.foto||'', stravaConectado: !!p.strava, ultimaSync: p.ultimaSync,
-    corridas: ordenar(atividadesDe(st, p.id, 'corrida')), pedais: ordenar(atividadesDe(st, p.id, 'pedal')) });
+    corridas: ordenar(atividadesDe(st, p.id, 'corrida')), pedais: ordenar(atividadesDe(st, p.id, 'pedal')),
+    biblia: resumoBiblia(st, p) });
 });
 
 app.post('/api/foto', async (req, res) => {
@@ -305,6 +373,26 @@ app.delete('/api/corrida/:id', async (req, res) => {
   if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
   st.corridas = st.corridas.filter((c) => !(c.id === req.params.id && c.participanteId === p.id && c.fonte === 'manual'));
   await salvar(); res.json({ ok: true });
+});
+
+// ---------- Bíblia: marcar capítulo lido ----------
+// Em ordem (Gênesis -> Apocalipse), 1 ponto por capítulo, vários por dia.
+// O servidor confere se é mesmo o próximo capítulo da pessoa: não dá pra
+// pular nem marcar o mesmo capítulo duas vezes.
+app.post('/api/biblia/ler', async (req, res) => {
+  const st = await carregar();
+  const p = eu(req, st);
+  if (!p) return res.status(401).json({ erro: 'Entra primeiro pra marcar sua leitura.' });
+  const livro = parseInt(req.body.livro, 10);
+  const capitulo = parseInt(req.body.capitulo, 10);
+  const proximo = proximoCapitulo(leiturasDe(st, p.id).length);
+  if (!proximo) return res.status(400).json({ erro: 'Você já leu a Bíblia toda! 🎉' });
+  if (livro !== proximo.livro || capitulo !== proximo.capitulo)
+    return res.status(400).json({ erro: `Seu próximo capítulo é ${proximo.nome} ${proximo.capitulo}. Lê ele pra ganhar o ponto.` });
+  st.leiturasBiblia.push({ id: id(), participanteId: p.id, livro, capitulo,
+    data: hojeSP(), criadoEm: new Date().toISOString() });
+  await salvar();
+  res.json({ ok: true, ganhou: PONTOS_POR_CAPITULO, biblia: resumoBiblia(st, p) });
 });
 
 // ---------- Strava (2 aplicativos: 10 atletas em cada um) ----------
@@ -572,6 +660,7 @@ app.post('/api/organizador/remover/:id', async (req, res) => {
   const st = await carregar();
   st.participantes = st.participantes.filter((p) => p.id !== req.params.id);
   st.corridas = st.corridas.filter((c) => c.participanteId !== req.params.id);
+  st.leiturasBiblia = (st.leiturasBiblia || []).filter((l) => l.participanteId !== req.params.id);
   await salvar(); res.json({ ok: true });
 });
 app.post('/api/organizador/desconectar-strava/:id', async (req, res) => {
@@ -584,8 +673,8 @@ app.post('/api/organizador/desconectar-strava/:id', async (req, res) => {
 app.get('/api/organizador/exportar.csv', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
   const st = await carregar();
-  const linhas = ['posicao;nome;km_corrida;pontos;faltam_km;corridas;km_pedal'];
-  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.faltamKm};${r.corridas};${r.kmPedal}`));
+  const linhas = ['posicao;nome;km_corrida;pontos_total;pontos_biblia;capitulos_biblia;faltam_km;corridas;km_pedal'];
+  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.pontosBiblia};${r.bibliaCapitulos};${r.faltamKm};${r.corridas};${r.kmPedal}`));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="bora-correr-ibr.csv"');
   res.send('\ufeff' + linhas.join('\n'));
