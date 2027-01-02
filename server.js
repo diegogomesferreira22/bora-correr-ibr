@@ -27,7 +27,7 @@ const CLIENT_ID2_PADRAO = '317774';
 const APP_SECRET = process.env.APP_SECRET || 'troque-esta-frase-no-servidor-bora-correr-ibr';
 const ANO_PADRAO = parseInt(process.env.CHALLENGE_YEAR || '2027', 10);
 
-// ---------- Bíblia (Almeida 1911, domínio público) ----------
+// ---------- Bíblia (Bíblia Portuguesa Mundial, português moderno, domínio público) ----------
 // Texto completo em public/biblia.json (carregado só ao abrir a aba Bíblia).
 // Leitura em ordem, de Gênesis a Apocalipse: cada capítulo lido vale
 // 1 ponto, pode ler vários capítulos no mesmo dia, e os pontos somam
@@ -104,8 +104,11 @@ async function carregar() {
     estado = r.rows.length ? r.rows[0].data : estadoInicial();
     if (!r.rows.length) await salvar();
   } else {
-    estado = estadoInicial();
-    console.warn('[AVISO] Sem DATABASE_URL: dados ficam só na memória e somem ao reiniciar. Configure o Postgres grátis (veja o README).');
+    // Sem banco (teste local): mantém o estado em memória entre requisições.
+    if (!estado) {
+      estado = estadoInicial();
+      console.warn('[AVISO] Sem DATABASE_URL: dados ficam só na memória e somem ao reiniciar. Configure o Postgres grátis (veja o README).');
+    }
   }
   estado.config = Object.assign(estadoInicial().config, estado.config || {});
   estado.participantes = estado.participantes || [];
@@ -262,7 +265,7 @@ app.get('/api/estado', async (req, res) => {
       equipe: { km: arred(rankingPedal.reduce((s2, p) => s2 + p.km, 0)), metaKm: rankingPedal.length * META_PEDAL_KM,
         percentual: rankingPedal.length ? Math.min(100, arred((rankingPedal.reduce((s2, p) => s2 + p.km, 0) / (rankingPedal.length * META_PEDAL_KM)) * 100)) : 0 } },
     biblia: { totalCapitulos: BIBLIA_TOTAL_CAPITULOS, pontosPorCapitulo: PONTOS_POR_CAPITULO,
-      traducao: 'Almeida Revista e Corrigida, edição de 1911 (domínio público)',
+      traducao: 'Bíblia Portuguesa Mundial (domínio público)',
       ranking: rankingBibliaDe(st) },
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
     stravaPronto: appStravaConfigurado(st, 1) || appStravaConfigurado(st, 2),
