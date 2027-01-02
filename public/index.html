@@ -131,9 +131,12 @@
       </div>
       <div id="orgPainel" class="oculto">
         <div class="ok" id="orgStatus"></div>
-        <label>Client ID do Strava (já preenchido)</label><input id="clientId">
-        <label>Client Secret (colar uma vez só)</label>
-        <input id="clientSecret" type="password" placeholder="Cola aqui o Segredo do cliente do Strava">
+        <label>Client ID do Strava — app 1 (já preenchido)</label><input id="clientId">
+        <label>Client Secret do app 1 (colar uma vez só)</label>
+        <input id="clientSecret" type="password" placeholder="Cola aqui o Segredo do cliente do app 1">
+        <label>Client ID do Strava — app 2 (novos participantes entram por ele)</label><input id="clientId2">
+        <label>Client Secret do app 2 (colar uma vez só)</label>
+        <input id="clientSecret2" type="password" placeholder="Cola aqui o Segredo do cliente do app 2">
         <label>Ano do desafio</label><input id="anoDesafio" inputmode="numeric">
         <button class="strava" onclick="salvarConfig()">Salvar conexão com o Strava</button>
         <button class="primario" onclick="syncTodos()">Sincronizar todos agora</button>
@@ -454,10 +457,10 @@ async function estadoOrganizador(){
   $('orgLogin').classList.toggle('oculto',o.logado);
   $('orgPainel').classList.toggle('oculto',!o.logado);
   if(o.logado){
-    $('clientId').value=o.clientId; $('anoDesafio').value=o.ano;
-    $('orgStatus').textContent=o.segredoSalvo?'Conexão com o Strava salva ✓ Todo mundo já pode conectar o Strava dele.':'Falta só colar o Client Secret aqui embaixo e salvar.';
+    $('clientId').value=o.clientId; $('clientId2').value=o.clientId2||''; $('anoDesafio').value=o.ano;
+    $('orgStatus').textContent='App 1: '+(o.segredoSalvo?'salvo ✓ ('+(o.conectadosApp1||0)+' conectados)':'falta o Client Secret')+' · App 2: '+(o.segredo2Salvo?'salvo ✓ ('+(o.conectadosApp2||0)+' conectados) — novos participantes entram por ele.':'falta o Client Secret do app 2.');
     $('orgParticipantes').innerHTML=o.participantes.length?o.participantes.map(p=>
-      '<div class="corrida"><span>'+esc(p.nome)+' · '+fmt(p.km)+' km'+(p.stravaConectado?' · Strava ✓':'')+'</span>'+
+      '<div class="corrida"><span>'+esc(p.nome)+' · '+fmt(p.km)+' km'+(p.stravaConectado?' · Strava ✓ app '+(p.stravaApp||1):'')+'</span>'+
       
       (p.stravaConectado?'<button data-desconectar="'+p.id+'" data-nome="'+esc(p.nome)+'">desconectar Strava</button>':'')+
       '<button class="perigo" data-remover="'+p.id+'" data-nome="'+esc(p.nome)+'">remover</button></div>').join(''):'<p>Nenhum participante ainda.</p>';
@@ -465,7 +468,7 @@ async function estadoOrganizador(){
   }
 }
 async function entrarOrganizador(){ try{ await api('/api/organizador/entrar',{method:'POST',body:JSON.stringify({senha:$('orgSenha').value})}); await estadoOrganizador(); }catch(e){ recado(e.message,'erro'); } }
-async function salvarConfig(){ try{ await api('/api/organizador/config',{method:'POST',body:JSON.stringify({clientId:$('clientId').value,clientSecret:$('clientSecret').value,ano:$('anoDesafio').value})}); $('clientSecret').value=''; recado('Salvo! Conexão com o Strava pronta.'); await estadoOrganizador(); await carregar(); }catch(e){ recado(e.message,'erro'); } }
+async function salvarConfig(){ try{ await api('/api/organizador/config',{method:'POST',body:JSON.stringify({clientId:$('clientId').value,clientSecret:$('clientSecret').value,clientId2:$('clientId2').value,clientSecret2:$('clientSecret2').value,ano:$('anoDesafio').value})}); $('clientSecret').value=''; $('clientSecret2').value=''; recado('Salvo! Conexão com o Strava pronta.'); await estadoOrganizador(); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function syncTodos(){ try{ const r=await api('/api/cron/sincronizar-todos'); recado('Sincronizados: '+r.sincronizados+' · falhas: '+r.falhas); await carregar(); }catch(e){ recado(e.message,'erro'); } }
 async function removerParticipante(id,nome){ if(!confirm('Remover '+nome+' e as corridas dele?'))return; await api('/api/organizador/remover/'+id,{method:'POST'}); await estadoOrganizador(); await carregar(); }
 const params=new URLSearchParams(location.search);
