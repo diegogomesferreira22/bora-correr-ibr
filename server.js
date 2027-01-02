@@ -20,6 +20,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const META_KM = 1825;
 const CLIENT_ID_PADRAO = '316467';
+// Segundo aplicativo Strava (conta do Pedro): cada app aceita 10 atletas,
+// então novos participantes conectam pelo app 2 quando ele está configurado.
+const CLIENT_ID2_PADRAO = '317774';
 const APP_SECRET = process.env.APP_SECRET || 'troque-esta-frase-no-servidor-bora-correr-ibr';
 const ANO_PADRAO = parseInt(process.env.CHALLENGE_YEAR || '2027', 10);
 
@@ -32,9 +35,9 @@ if (process.env.DATABASE_URL) {
 let estado = null;
 function estadoInicial() {
   return {
-    participantes: [], // {id,nome,pinHash,criadoEm,strava:{athleteId,accessToken,refreshToken,expiresAt}|null,ultimaSync}
+    participantes: [], // {id,nome,pinHash,criadoEm,strava:{app:1|2,athleteId,accessToken,refreshToken,expiresAt}|null,ultimaSync}
     corridas: [],      // {id,participanteId,fonte:'strava'|'manual',stravaId,km,data,titulo}
-    config: { clientId: CLIENT_ID_PADRAO, clientSecret: '', ano: ANO_PADRAO, adminHash: '' },
+    config: { clientId: CLIENT_ID_PADRAO, clientSecret: '', clientId2: CLIENT_ID2_PADRAO, clientSecret2: '', ano: ANO_PADRAO, adminHash: '' },
   };
 }
 async function carregar() {
@@ -120,7 +123,7 @@ function rankingDe(st) {
       melhorPaceSegKm: melhorPaceSegKm(corridas),
       kmHoje: arred(corridas.filter((c) => c.data === hoje).reduce((s, c) => s + c.km, 0)),
       km7dias: arred(corridas.filter((c) => c.data >= seteDias && c.data <= hoje).reduce((s, c) => s + c.km, 0)),
-      stravaConectado: !!p.strava, ultimaSync: p.ultimaSync || null,
+      stravaConectado: !!p.strava, stravaApp: p.strava ? (p.strava.app === 2 ? 2 : 1) : null, ultimaSync: p.ultimaSync || null,
       sequenciaDias: (() => { const dias = new Set(corridas.map((c) => c.data)); let n = 0; let d = new Date();
         if (!dias.has(d.toISOString().slice(0, 10))) d = new Date(Date.now() - 864e5);
         while (dias.has(d.toISOString().slice(0, 10))) { n++; d = new Date(d.getTime() - 864e5); } return n; })(),
@@ -182,7 +185,7 @@ app.get('/api/estado', async (req, res) => {
       percentual: ranking.length ? Math.min(100, arred((ranking.reduce((s2, p) => s2 + p.km, 0) / (ranking.length * META_KM)) * 100)) : 0 },
     fotosSemana: fotosSemanaDe(st),
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
-    stravaPronto: !!(st.config.clientSecret || process.env.STRAVA_CLIENT_SECRET),
+    stravaPronto: appStravaConfigurado(st, 1) || appStravaConfigurado(st, 2),
     bancoPermanente: !!pool,
   });
 });
@@ -290,8 +293,25 @@ app.delete('/api/corrida/:id', async (req, res) => {
   await salvar(); res.json({ ok: true });
 });
 
-// ---------- Strava ----------
-function segredoStrava(st) { return process.env.STRAVA_CLIENT_SECRET || st.config.clientSecret; }
+// ---------- Strava (2 aplicativos: 10 atletas em cada um) ----------
+// Quem já conectou fica no app gravado em p.strava.app (cadastro antigo,
+// sem o campo, é do app 1). Conexão nova usa o app 2 se ele estiver
+// configurado (ID + segredo); senão, usa o app 1 como antes.
+function credenciaisStrava(st, app) {
+  if (app === 2) return { app: 2, clientId: st.config.clientId2 || CLIENT_ID2_PADRAO,
+    clientSecret: process.env.STRAVA_CLIENT_SECRET_2 || st.config.clientSecret2 || '' };
+  return { app: 1, clientId: st.config.clientId || CLIENT_ID_PADRAO,
+    clientSecret: process.env.STRAVA_CLIENT_SECRET || st.config.clientSecret || '' };
+}
+function appStravaConfigurado(st, app) {
+  const c = credenciaisStrava(st, app);
+  return !!(c.clientId && c.clientSecret);
+}
+function appDoParticipante(p) { return p && p.strava && p.strava.app === 2 ? 2 : 1; }
+function escolherAppParaConectar(st, p) {
+  if (p.strava) return appDoParticipante(p); // reconexão mantém o app dele
+  return appStravaConfigurado(st, 2) ? 2 : 1; // novo: app 2 se configurado
+}
 function baseUrl(req) {
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
   const proto = req.headers['x-forwarded-proto'] || req.protocol;
@@ -301,29 +321,33 @@ app.get('/auth/strava', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
   if (!p) return res.redirect('/?erro=entra-primeiro');
-  if (!segredoStrava(st)) return res.redirect('/?erro=strava-nao-configurado');
+  const cred = credenciaisStrava(st, escolherAppParaConectar(st, p));
+  if (!cred.clientSecret) return res.redirect('/?erro=strava-nao-configurado');
   const params = new URLSearchParams({
-    client_id: st.config.clientId || CLIENT_ID_PADRAO,
+    client_id: cred.clientId,
     redirect_uri: `${baseUrl(req)}/auth/strava/callback`,
     response_type: 'code', approval_prompt: 'auto',
-    scope: 'read,activity:read_all', state: assinar(p.id),
+    scope: 'read,activity:read_all', state: assinar(p.id + ':' + cred.app),
   });
   res.redirect('https://www.strava.com/oauth/authorize?' + params);
 });
 
 app.get('/auth/strava/callback', async (req, res) => {
   const st = await carregar();
-  const pid = lerAssinado(req.query.state || '');
+  // state = "idDoParticipante:app" assinado (formato antigo, só o id, = app 1)
+  const estadoState = lerAssinado(req.query.state || '') || '';
+  const [pid, appState] = estadoState.split(':');
+  const cred = credenciaisStrava(st, appState === '2' ? 2 : 1);
   const p = pid && st.participantes.find((x) => x.id === pid);
   if (!p || !req.query.code) return res.redirect('/?erro=strava-cancelado');
   try {
     const r = await fetch('https://www.strava.com/oauth/token', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_id: st.config.clientId || CLIENT_ID_PADRAO, client_secret: segredoStrava(st), code: req.query.code, grant_type: 'authorization_code' }),
+      body: JSON.stringify({ client_id: cred.clientId, client_secret: cred.clientSecret, code: req.query.code, grant_type: 'authorization_code' }),
     });
     const dados = await r.json();
     if (!r.ok || !dados.access_token) throw new Error('token');
-    p.strava = { athleteId: dados.athlete && dados.athlete.id, accessToken: dados.access_token, refreshToken: dados.refresh_token, expiresAt: dados.expires_at };
+    p.strava = { app: cred.app, athleteId: dados.athlete && dados.athlete.id, accessToken: dados.access_token, refreshToken: dados.refresh_token, expiresAt: dados.expires_at };
     await salvar();
     await sincronizar(st, p);
     try { await calcularResumoAnterior(st, p); } catch (e) { /* resumo tenta de novo ao abrir o espaço */ }
@@ -336,9 +360,10 @@ app.get('/auth/strava/callback', async (req, res) => {
 async function tokenValido(st, p) {
   if (!p.strava) return null;
   if (p.strava.expiresAt > Date.now() / 1000 + 60) return p.strava.accessToken;
+  const cred = credenciaisStrava(st, appDoParticipante(p)); // refresh com a credencial do app dele
   const r = await fetch('https://www.strava.com/oauth/token', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ client_id: st.config.clientId || CLIENT_ID_PADRAO, client_secret: segredoStrava(st), refresh_token: p.strava.refreshToken, grant_type: 'refresh_token' }),
+    body: JSON.stringify({ client_id: cred.clientId, client_secret: cred.clientSecret, refresh_token: p.strava.refreshToken, grant_type: 'refresh_token' }),
   });
   const dados = await r.json();
   if (!r.ok || !dados.access_token) throw new Error('refresh');
@@ -346,6 +371,19 @@ async function tokenValido(st, p) {
   p.strava.refreshToken = dados.refresh_token;
   p.strava.expiresAt = dados.expires_at;
   return p.strava.accessToken;
+}
+
+// Desconecta revogando no Strava (libera a vaga no app dele) e limpa o
+// cadastro, mantendo participante e corridas já somadas.
+async function desconectarStrava(st, p) {
+  if (!p || !p.strava) return;
+  try {
+    const token = await tokenValido(st, p).catch(() => p.strava.accessToken);
+    await fetch('https://www.strava.com/oauth/deauthorize', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token },
+    });
+  } catch (e) { /* mesmo se o Strava falhar, limpa aqui */ }
+  p.strava = null; p.resumoAnterior = null;
 }
 
 const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun', 'Walk', 'Hike'];
@@ -457,7 +495,7 @@ app.post('/api/desconectar-strava', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
   if (!p) return res.status(401).json({ erro: 'Entra primeiro.' });
-  p.strava = null; p.resumoAnterior = null; await salvar(); res.json({ ok: true });
+  await desconectarStrava(st, p); await salvar(); res.json({ ok: true });
 });
 
 // Sincronização de todos (cron diário da Vercel ou botão do organizador)
@@ -480,7 +518,11 @@ app.get('/api/organizador/estado', async (req, res) => {
     precisaCriarSenha: !st.config.adminHash && !process.env.ADMIN_PASSWORD,
     logado: ehAdmin(req),
     clientId: st.config.clientId || CLIENT_ID_PADRAO,
-    segredoSalvo: !!segredoStrava(st),
+    segredoSalvo: appStravaConfigurado(st, 1),
+    clientId2: st.config.clientId2 || CLIENT_ID2_PADRAO,
+    segredo2Salvo: appStravaConfigurado(st, 2),
+    conectadosApp1: st.participantes.filter((p) => p.strava && appDoParticipante(p) === 1).length,
+    conectadosApp2: st.participantes.filter((p) => p.strava && appDoParticipante(p) === 2).length,
     ano: st.config.ano,
     participantes: ehAdmin(req) ? rankingDe(st) : [],
   });
@@ -502,9 +544,11 @@ app.post('/api/organizador/config', async (req, res) => {
   const st = await carregar();
   if (req.body.clientId) st.config.clientId = String(req.body.clientId).trim();
   if (req.body.clientSecret) st.config.clientSecret = String(req.body.clientSecret).trim();
+  if (req.body.clientId2) st.config.clientId2 = String(req.body.clientId2).trim();
+  if (req.body.clientSecret2) st.config.clientSecret2 = String(req.body.clientSecret2).trim();
   if (req.body.ano) st.config.ano = parseInt(req.body.ano, 10) || st.config.ano;
   await salvar();
-  res.json({ ok: true, segredoSalvo: !!segredoStrava(st) });
+  res.json({ ok: true, segredoSalvo: appStravaConfigurado(st, 1), segredo2Salvo: appStravaConfigurado(st, 2) });
 });
 app.post('/api/organizador/remover/:id', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).json({ erro: 'Entra como organizador primeiro.' });
@@ -513,7 +557,13 @@ app.post('/api/organizador/remover/:id', async (req, res) => {
   st.corridas = st.corridas.filter((c) => c.participanteId !== req.params.id);
   await salvar(); res.json({ ok: true });
 });
-app.post('/api/organizador/desconectar-strava/:id', async (req,res)=>{if(!ehAdmin(req))return res.status(401).json({erro:'Entra como organizador primeiro.'});const st=await carregar();const p=st.participantes.find(x=>x.id===req.params.id);if(p&&p.strava){try{await fetch('https://www.strava.com/oauth/deauthorize',{method:'POST',headers:{Authorization:'Bearer '+p.strava.accessToken}})}catch(e){}p.strava=null;p.resumoAnterior=null;await salvar()}res.json({ok:true})});
+app.post('/api/organizador/desconectar-strava/:id', async (req, res) => {
+  if (!ehAdmin(req)) return res.status(401).json({ erro: 'Entra como organizador primeiro.' });
+  const st = await carregar();
+  const p = st.participantes.find((x) => x.id === req.params.id);
+  if (p && p.strava) { await desconectarStrava(st, p); await salvar(); }
+  res.json({ ok: true });
+});
 app.get('/api/organizador/exportar.csv', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
   const st = await carregar();
