@@ -19,6 +19,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const META_KM = 1825;
+const META_PEDAL_KM = 5475; // pedal: meta própria, sem prêmio/R$200
 const CLIENT_ID_PADRAO = '316467';
 // Segundo aplicativo Strava (conta do Pedro): cada app aceita 10 atletas,
 // então novos participantes conectam pelo app 2 quando ele está configurado.
@@ -36,7 +37,7 @@ let estado = null;
 function estadoInicial() {
   return {
     participantes: [], // {id,nome,pinHash,criadoEm,strava:{app:1|2,athleteId,accessToken,refreshToken,expiresAt}|null,ultimaSync}
-    corridas: [],      // {id,participanteId,fonte:'strava'|'manual',stravaId,km,data,titulo}
+    corridas: [],      // atividades {id,participanteId,modalidade:'corrida'|'pedal',fonte,stravaId,km,data,titulo} (antigas sem modalidade = corrida)
     config: { clientId: CLIENT_ID_PADRAO, clientSecret: '', clientId2: CLIENT_ID2_PADRAO, clientSecret2: '', ano: ANO_PADRAO, adminHash: '' },
   };
 }
@@ -109,17 +110,23 @@ function desempatePace(a, b) {
   return pa - pb || a.nome.localeCompare(b.nome);
 }
 
-function rankingDe(st) {
+const modalidadeDe = (c) => (c.modalidade === 'pedal' ? 'pedal' : 'corrida');
+const atividadesDe = (st, pid, modalidade) =>
+  st.corridas.filter((c) => c.participanteId === pid && modalidadeDe(c) === modalidade);
+function rankingDe(st, modalidade = 'corrida') {
+  const metaKm = modalidade === 'pedal' ? META_PEDAL_KM : META_KM;
   return st.participantes.map((p) => {
-    const corridas = st.corridas.filter((c) => c.participanteId === p.id);
+    const corridas = atividadesDe(st, p.id, modalidade);
     const km = arred(corridas.reduce((s, c) => s + c.km, 0));
     const hoje = new Date().toISOString().slice(0, 10);
     const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
     return {
       id: p.id, nome: p.nome, foto: p.foto||'', km, pontos: km,
-      faltamKm: arred(Math.max(0, META_KM - km)),
-      percentual: Math.min(100, arred((km / META_KM) * 100)),
-      corridas: corridas.length,
+      faltamKm: arred(Math.max(0, metaKm - km)),
+      percentual: Math.min(100, arred((km / metaKm) * 100)),
+      corridas: corridas.length, atividades: corridas.length, modalidade,
+      kmCorrida: arred(atividadesDe(st, p.id, 'corrida').reduce((s2, c) => s2 + c.km, 0)),
+      kmPedal: arred(atividadesDe(st, p.id, 'pedal').reduce((s2, c) => s2 + c.km, 0)),
       melhorPaceSegKm: melhorPaceSegKm(corridas),
       kmHoje: arred(corridas.filter((c) => c.data === hoje).reduce((s, c) => s + c.km, 0)),
       km7dias: arred(corridas.filter((c) => c.data >= seteDias && c.data <= hoje).reduce((s, c) => s + c.km, 0)),
@@ -130,11 +137,11 @@ function rankingDe(st) {
     };
   }).sort((a, b) => b.km - a.km || desempatePace(a, b));
 }
-function paceSemanaDe(st) {
+function paceSemanaDe(st, modalidade = 'corrida') {
   const hoje = new Date().toISOString().slice(0, 10);
   const seteDias = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
   return st.participantes.map((p) => {
-    const corridas = st.corridas.filter((c) => c.participanteId === p.id && c.data >= seteDias && c.data <= hoje && c.km >= 1 && c.tempoSeg > 0);
+    const corridas = atividadesDe(st, p.id, modalidade).filter((c) => c.data >= seteDias && c.data <= hoje && c.km >= 1 && c.tempoSeg > 0);
     if (!corridas.length) return null;
     const melhor = corridas.reduce((m, c) => (c.tempoSeg / c.km < m.tempoSeg / m.km ? c : m));
     return { nome: p.nome, foto: p.foto || '', paceSegKm: Math.round(melhor.tempoSeg / melhor.km), km: melhor.km, data: melhor.data };
@@ -143,10 +150,10 @@ function paceSemanaDe(st) {
 
 function semanaAtual() { const d = new Date(); const jan1 = new Date(d.getFullYear(), 0, 1);
   return d.getFullYear() + '-S' + Math.ceil((((d - jan1) / 864e5) + jan1.getDay() + 1) / 7); }
-function desafioMesDe(st) {
+function desafioMesDe(st, modalidade = 'corrida') {
   const mes = new Date().toISOString().slice(0, 7);
   return st.participantes.map((p) => {
-    const corridas = st.corridas.filter((c) => c.participanteId === p.id && c.data.slice(0, 7) === mes);
+    const corridas = atividadesDe(st, p.id, modalidade).filter((c) => c.data.slice(0, 7) === mes);
     return { nome: p.nome, foto: p.foto || '',
       km: arred(corridas.reduce((s, c) => s + c.km, 0)),
       melhorPaceSegKm: melhorPaceSegKm(corridas) };
@@ -159,7 +166,7 @@ function fotosSemanaDe(st) {
     // Dados da última corrida do autor viajam junto com a foto (snapshot
     // guardado no upload). Foto antiga, sem snapshot: usa a última corrida
     // atual do autor, pra galeria/Stories não pegarem a corrida de quem vê.
-    const ultima = f.corrida || st.corridas.filter((c) => c.participanteId === f.participanteId)
+    const ultima = f.corrida || atividadesDe(st, f.participanteId, 'corrida')
       .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data)))[0] || null;
     return { id: f.id, autor: autor ? autor.nome : '', foto: f.foto, legenda: f.legenda || '',
       votos: (f.votos || []).length, comDados: !!f.comDados,
@@ -177,6 +184,7 @@ const ehAdmin = (req) => lerAssinado(cookie(req, 'organizador')) === 'admin';
 app.get('/api/estado', async (req, res) => {
   const st = await carregar();
   const ranking = rankingDe(st);
+  const rankingPedal = rankingDe(st, 'pedal');
   const totalPremio = ranking.length * 200;
   res.json({
     metaKm: META_KM, ano: st.config.ano, ranking, paceSemana: paceSemanaDe(st),
@@ -184,6 +192,11 @@ app.get('/api/estado', async (req, res) => {
     equipe: { km: arred(ranking.reduce((s2, p) => s2 + p.km, 0)), metaKm: ranking.length * META_KM,
       percentual: ranking.length ? Math.min(100, arred((ranking.reduce((s2, p) => s2 + p.km, 0) / (ranking.length * META_KM)) * 100)) : 0 },
     fotosSemana: fotosSemanaDe(st),
+    // Área Pedal: ranking/meta próprios, SEM prêmio, sem R$200, sem aposta.
+    pedal: { metaKm: META_PEDAL_KM, ranking: rankingPedal, paceSemana: paceSemanaDe(st, 'pedal'),
+      desafioMes: desafioMesDe(st, 'pedal'),
+      equipe: { km: arred(rankingPedal.reduce((s2, p) => s2 + p.km, 0)), metaKm: rankingPedal.length * META_PEDAL_KM,
+        percentual: rankingPedal.length ? Math.min(100, arred((rankingPedal.reduce((s2, p) => s2 + p.km, 0) / (rankingPedal.length * META_PEDAL_KM)) * 100)) : 0 } },
     premio: { porPessoa: 200, total: totalPremio, primeiro: totalPremio * 0.5, segundo: totalPremio * 0.3, terceiro: totalPremio * 0.2 },
     stravaPronto: appStravaConfigurado(st, 1) || appStravaConfigurado(st, 2),
     bancoPermanente: !!pool,
@@ -220,9 +233,9 @@ app.get('/api/eu', async (req, res) => {
   const st = await carregar();
   const p = eu(req, st);
   if (!p) return res.json({ logado: false });
-  const minhas = st.corridas.filter((c) => c.participanteId === p.id)
-    .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data))).slice(0, 30);
-  res.json({ logado: true, nome: p.nome, foto: p.foto||'', stravaConectado: !!p.strava, ultimaSync: p.ultimaSync, corridas: minhas });
+  const ordenar = (lista) => lista.sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data))).slice(0, 30);
+  res.json({ logado: true, nome: p.nome, foto: p.foto||'', stravaConectado: !!p.strava, ultimaSync: p.ultimaSync,
+    corridas: ordenar(atividadesDe(st, p.id, 'corrida')), pedais: ordenar(atividadesDe(st, p.id, 'pedal')) });
 });
 
 app.post('/api/foto', async (req, res) => {
@@ -245,7 +258,7 @@ app.post('/api/foto-semana', async (req, res) => {
   const sem = semanaAtual();
   // Snapshot da última corrida do autor: os dados sobem junto com a foto
   // e não mudam depois, mesmo se ele correr de novo.
-  const ultima = st.corridas.filter((c) => c.participanteId === p.id)
+  const ultima = atividadesDe(st, p.id, 'corrida')
     .sort((a, b) => String(b.inicio || b.data).localeCompare(String(a.inicio || a.data)))[0] || null;
   st.fotosSemana.push({ id: id(), participanteId: p.id, semana: sem, foto,
     legenda: String(req.body.legenda || '').slice(0, 80), votos: [],
@@ -281,7 +294,8 @@ app.post('/api/corrida-manual', async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || parseInt(data.slice(0, 4), 10) !== st.config.ano)
     return res.status(400).json({ erro: `A data tem que ser do ano do desafio (${st.config.ano}).` });
   const tempoSeg = Math.max(0, Math.min(86400, parseInt(req.body.tempoSeg, 10) || 0));
-  st.corridas.push({ id: id(), participanteId: p.id, fonte: 'manual', stravaId: null, km: arred(km), tempoSeg, data, titulo: 'Corrida manual' });
+  const modalidade = req.body.modalidade === 'pedal' ? 'pedal' : 'corrida';
+  st.corridas.push({ id: id(), participanteId: p.id, modalidade, fonte: 'manual', stravaId: null, km: arred(km), tempoSeg, data, titulo: modalidade === 'pedal' ? 'Pedal manual' : 'Corrida manual' });
   await salvar(); res.json({ ok: true });
 });
 
@@ -387,6 +401,7 @@ async function desconectarStrava(st, p) {
 }
 
 const TIPOS_CORRIDA = ['Run', 'TrailRun', 'VirtualRun', 'Walk', 'Hike'];
+const TIPOS_PEDAL = ['Ride', 'VirtualRide', 'EBikeRide'];
 async function sincronizar(st, p) {
   const token = await tokenValido(st, p);
   if (!token) return { novas: 0 };
@@ -400,12 +415,14 @@ async function sincronizar(st, p) {
     const atividades = await r.json();
     if (!atividades.length) break;
     for (const a of atividades) {
-      if (!TIPOS_CORRIDA.includes(a.sport_type || a.type)) continue;
+      const tipo = a.sport_type || a.type;
+      const modalidade = TIPOS_PEDAL.includes(tipo) ? 'pedal' : TIPOS_CORRIDA.includes(tipo) ? 'corrida' : null;
+      if (!modalidade) continue;
       const existente = st.corridas.find((c) => c.stravaId === a.id);
       const registro = {
-        id: existente ? existente.id : id(), participanteId: p.id, fonte: 'strava', stravaId: a.id,
+        id: existente ? existente.id : id(), participanteId: p.id, modalidade, fonte: 'strava', stravaId: a.id,
         km: arred(a.distance / 1000), tempoSeg: a.moving_time || a.elapsed_time || 0, data: String(a.start_date_local || a.start_date).slice(0, 10),
-        titulo: a.name || 'Corrida', rota: (a.map && a.map.summary_polyline) || '',
+        titulo: a.name || (modalidade === 'pedal' ? 'Pedal' : 'Corrida'), rota: (a.map && a.map.summary_polyline) || '',
         inicio: a.start_date_local || a.start_date || '',
       };
       if (existente) Object.assign(existente, registro);
@@ -567,8 +584,8 @@ app.post('/api/organizador/desconectar-strava/:id', async (req, res) => {
 app.get('/api/organizador/exportar.csv', async (req, res) => {
   if (!ehAdmin(req)) return res.status(401).send('Entra como organizador primeiro.');
   const st = await carregar();
-  const linhas = ['posicao;nome;km;pontos;faltam_km;corridas'];
-  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.faltamKm};${r.corridas}`));
+  const linhas = ['posicao;nome;km_corrida;pontos;faltam_km;corridas;km_pedal'];
+  rankingDe(st).forEach((r, i) => linhas.push(`${i + 1};${r.nome};${r.km};${r.pontos};${r.faltamKm};${r.corridas};${r.kmPedal}`));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="bora-correr-ibr.csv"');
   res.send('\ufeff' + linhas.join('\n'));
